@@ -176,7 +176,7 @@
       <div class="sidebar-panel-container">
         <!--noindex-->
         <div class="post-toc-wrap sidebar-panel">
-            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%88%9D%E6%AD%A5%E8%B0%83%E8%AF%95"><span class="nav-number">2.</span> <span class="nav-text">初步调试</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-MODE"><span class="nav-number">2.1.</span> <span class="nav-text">检查 EPHY 的 MODE</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-Reset-%E5%BC%95%E8%84%9A"><span class="nav-number">2.2.</span> <span class="nav-text">检查 EPHY 的 Reset 引脚</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-25M-%E6%97%B6%E9%92%9F"><span class="nav-number">2.3.</span> <span class="nav-text">检查 EPHY 的 25M 时钟</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-PHY-%E8%8A%AF%E7%89%87%E7%9A%84-Address-%E9%85%8D%E7%BD%AE"><span class="nav-number">2.4.</span> <span class="nav-text">检查 PHY 芯片的 Address 配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-PHY-%E7%9A%84%E4%BE%9B%E7%94%B5"><span class="nav-number">2.5.</span> <span class="nav-text">检查 PHY 的供电</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-TX-RX-%E7%9A%84-Delay-%E9%85%8D%E7%BD%AE"><span class="nav-number">2.6.</span> <span class="nav-text">检查 TX &amp; RX 的 Delay 配置</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%BC%80%E5%A7%8B%E9%AA%8C%E8%AF%81"><span class="nav-number">3.</span> <span class="nav-text">开始验证</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%BD%91%E5%8D%A1%E4%BD%BF%E8%83%BD"><span class="nav-number">3.1.</span> <span class="nav-text">网卡使能</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%8C%E7%BD%91%E5%8D%A1%E5%AF%B9%E6%B5%8B"><span class="nav-number">3.2.</span> <span class="nav-text">双网卡对测</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%8D%E5%90%8C%E6%9D%BF%E5%AD%90%E5%AF%B9%E6%B5%8B"><span class="nav-number">3.2.1.</span> <span class="nav-text">不同板子对测</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%90%8C%E4%B8%80%E5%9D%97%E6%9D%BF%E5%AD%90"><span class="nav-number">3.2.2.</span> <span class="nav-text">同一块板子</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-RX-%E5%92%8C-TX-%E7%9A%84%E6%B3%A2%E5%BD%A2"><span class="nav-number">3.3.</span> <span class="nav-text">检查 RX 和 TX 的波形</span></a></li></ol></li></ol></div>
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%88%9D%E6%AD%A5%E8%B0%83%E8%AF%95"><span class="nav-number">2.</span> <span class="nav-text">初步调试</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-MODE"><span class="nav-number">2.1.</span> <span class="nav-text">检查 EPHY 的 MODE</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-Reset-%E5%BC%95%E8%84%9A"><span class="nav-number">2.2.</span> <span class="nav-text">检查 EPHY 的 Reset 引脚</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-Reset-%E5%BB%B6%E8%BF%9F"><span class="nav-number">2.3.</span> <span class="nav-text">检查 EPHY 的 Reset 延迟</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-EPHY-%E7%9A%84-25M-%E6%97%B6%E9%92%9F"><span class="nav-number">2.4.</span> <span class="nav-text">检查 EPHY 的 25M 时钟</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-PHY-%E8%8A%AF%E7%89%87%E7%9A%84-Address-%E9%85%8D%E7%BD%AE"><span class="nav-number">2.5.</span> <span class="nav-text">检查 PHY 芯片的 Address 配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-PHY-%E7%9A%84%E4%BE%9B%E7%94%B5"><span class="nav-number">2.6.</span> <span class="nav-text">检查 PHY 的供电</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-TX-RX-%E7%9A%84-Delay-%E9%85%8D%E7%BD%AE"><span class="nav-number">2.7.</span> <span class="nav-text">检查 TX &amp; RX 的 Delay 配置</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%BC%80%E5%A7%8B%E9%AA%8C%E8%AF%81"><span class="nav-number">3.</span> <span class="nav-text">开始验证</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%BD%91%E5%8D%A1%E4%BD%BF%E8%83%BD"><span class="nav-number">3.1.</span> <span class="nav-text">网卡使能</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%8C%E7%BD%91%E5%8D%A1%E5%AF%B9%E6%B5%8B"><span class="nav-number">3.2.</span> <span class="nav-text">双网卡对测</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%8D%E5%90%8C%E6%9D%BF%E5%AD%90%E5%AF%B9%E6%B5%8B"><span class="nav-number">3.2.1.</span> <span class="nav-text">不同板子对测</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%90%8C%E4%B8%80%E5%9D%97%E6%9D%BF%E5%AD%90"><span class="nav-number">3.2.2.</span> <span class="nav-text">同一块板子</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5-RX-%E5%92%8C-TX-%E7%9A%84%E6%B3%A2%E5%BD%A2"><span class="nav-number">3.3.</span> <span class="nav-text">检查 RX 和 TX 的波形</span></a></li></ol></li></ol></div>
         </div>
         <!--/noindex-->
 
@@ -191,7 +191,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">65</span>
+          <span class="site-state-item-count">67</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -202,7 +202,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">68</span>
+        <span class="site-state-item-count">70</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -300,7 +300,7 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.8k</span>
+      <span>2k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
@@ -337,6 +337,10 @@
 <p>检查板级设备树：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">&amp;gmac0_phy0 &#123;</span><br><span class="line">	/* format: ethernet-phy-id + ID <span class="keyword">for</span> PHY chip */</span><br><span class="line">	compatible = <span class="string">&quot;ethernet-phy-id4f51.e91b&quot;</span>; </span><br><span class="line">	reset-gpios = &lt;&amp;pio PA 3 GPIO_ACTIVE_LOW&gt;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
 <p>根据原理图，更改属性 <code>reset-gpios</code> 。</p>
+<h2 id="检查-EPHY-的-Reset-延迟"><a href="#检查-EPHY-的-Reset-延迟" class="headerlink" title="检查 EPHY 的 Reset 延迟"></a>检查 EPHY 的 Reset 延迟</h2><p>EPHY 的 Reset 分为 assert 和 deassert 。assert 表示进入复位阶段，设备不可用，即断言；deassert 表示退出复位阶段，设备可用，即不断言。<br>每个 EPHY 都有它们自己的 assert 延迟和 deassert 延迟。一般来说，它们至少持续 10ms ，但最终以 EPHY 的 datasheet 为准。另外，有些 EPHY 有额外的要求，比如要求 deassert 延迟至少 100ms 才能正常使用 MDIO 。这些额外的操作需要咨询 EPHY 厂商的 FAE 工程师，或自行查阅 EPHY 的 datasheet 。</p>
+<p>检查板级设备树，以下是设置 Reset 延迟的属性：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">&amp;gmac0_phy0 &#123;</span><br><span class="line">	...</span><br><span class="line">	reset-assert-us = &lt;<span class="number">10000</span>&gt;;</span><br><span class="line">	reset-deassert-us = &lt;<span class="number">30000</span>&gt;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
 <h2 id="检查-EPHY-的-25M-时钟"><a href="#检查-EPHY-的-25M-时钟" class="headerlink" title="检查 EPHY 的 25M 时钟"></a>检查 EPHY 的 25M 时钟</h2><p>检查 PHY 芯片的时钟源是外部晶振，还是 SoC 引出的，检查硬件原理图：</p>
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/调试/allwinner/全志Tina5.0-GMAC调试/1728358748534-149d806a-a7dd-4aab-bdca-f1a042774abb.png"></div>
@@ -488,13 +492,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">327k</span>
+    <span title="Word count total">333k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">19:47</span>
+    <span title="Reading time total">20:10</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
