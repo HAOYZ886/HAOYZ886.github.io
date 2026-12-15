@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="硬件前提原本使用外置 RTC 的 INT 作为唤醒源，但发现未连接到 SoC 。唤醒改用 T153 内置 RTC（rtc-v201）作为 rtc1 的 ALARM0。BSP 驱动已自带 wakeup 支持，不需要改驱动。">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="T153 - 休眠唤醒调试">
+<meta property="og:url" content="http://example.com/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="硬件前提原本使用外置 RTC 的 INT 作为唤醒源，但发现未连接到 SoC 。唤醒改用 T153 内置 RTC（rtc-v201）作为 rtc1 的 ALARM0。BSP 驱动已自带 wakeup 支持，不需要改驱动。">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-11-26T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:17:05.559Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="PM">
+<meta property="article:tag" content="RTC">
+<meta property="article:tag" content="T153">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="http://example.com/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/","path":"2026/11/27/调试/allwinner/T153 休眠唤醒调试/","title":"T153 - 休眠唤醒调试"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>T153 - 休眠唤醒调试 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E5%89%8D%E6%8F%90"><span class="nav-number">1.</span> <span class="nav-text">硬件前提</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B7%B2%E8%90%BD%E5%9C%B0%E7%9A%84%E6%94%B9%E5%8A%A8"><span class="nav-number">2.</span> <span class="nav-text">已落地的改动</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#T153-%E4%BC%91%E7%9C%A0-%E5%94%A4%E9%86%92%E6%9E%B6%E6%9E%84"><span class="nav-number">3.</span> <span class="nav-text">T153 休眠&#x2F;唤醒架构</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%B0%83%E8%AF%95%E6%97%B6%E5%87%BA%E7%8E%B0%E7%9A%84%E9%97%AE%E9%A2%98"><span class="nav-number">4.</span> <span class="nav-text">调试时出现的问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#E907-running-%E5%90%8E%E9%AA%8C%E8%AF%81"><span class="nav-number">5.</span> <span class="nav-text">E907 running 后验证</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="T153 - 休眠唤醒调试 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          T153 - 休眠唤醒调试
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-11-27 00:00:00" itemprop="dateCreated datePublished" datetime="2026-11-27T00:00:00+08:00">2026-11-27</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:17:05" itemprop="dateModified" datetime="2026-12-14T21:17:05+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E8%B0%83%E8%AF%95/" itemprop="url" rel="index"><span itemprop="name">调试</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>625</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>2 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="硬件前提"><a href="#硬件前提" class="headerlink" title="硬件前提"></a>硬件前提</h2><p>原本使用外置 RTC 的 INT 作为唤醒源，但发现未连接到 SoC 。唤醒改用 T153 内置 RTC（rtc-v201）作为 rtc1 的 ALARM0。BSP 驱动已自带 wakeup 支持，不需要改驱动。</p>
+<span id="more"></span>
+
+<h2 id="已落地的改动"><a href="#已落地的改动" class="headerlink" title="已落地的改动"></a>已落地的改动</h2><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">/&#123;</span><br><span class="line">	...</span><br><span class="line">	aliases &#123;</span><br><span class="line">		rtc0 = &amp;pcf8563;   <span class="comment">/* 保持外部 RTC 为系统时钟源/HCTOSYS */</span></span><br><span class="line">		rtc1 = &amp;rtc;      <span class="comment">/* 内置 RTC 作为唤醒闹钟 */</span></span><br><span class="line">	&#125;;</span><br><span class="line">	...</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line">&amp;rtc &#123;</span><br><span class="line">	status = <span class="string">&quot;okay&quot;</span>;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>内核配置已开启：<code>CONFIG_AW_RTC=y</code>、<code>CONFIG_SUSPEND=y</code>、<code>CONFIG_PM_SLEEP=y</code>、<code>CONFIG_ARM_PSCI_FW=y</code>。</p>
+<h2 id="T153-休眠-唤醒架构"><a href="#T153-休眠-唤醒架构" class="headerlink" title="T153 休眠&#x2F;唤醒架构"></a>T153 休眠&#x2F;唤醒架构</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">echo mem &gt; /sys/power/state</span><br><span class="line"> → Linux dpm 挂起设备</span><br><span class="line"> → PSCI SYSTEM_SUSPEND</span><br><span class="line"> → OP-TEE psci_sunxi（optee rev 3.7）</span><br><span class="line"> → msgbox 通知 E907</span><br><span class="line"> → E907 PM client（pm_suspend_request, PM_MODE_STANDBY）</span><br><span class="line"> → E907 跑内置 t153_e907_sram_lp 裸机固件：</span><br><span class="line">      CPU 簇/PLL 掉电、DRAM 自刷新、SRAM suspend、</span><br><span class="line">      使能 super_standby_wakeup_mask + CLIC</span><br><span class="line"> → RTC ALARM0 触发 → E907 醒来 → 恢复 CPU/DRAM</span><br><span class="line"> → OP-TEE resume → Linux 继续</span><br></pre></td></tr></table></figure>
+
+<p>唤醒源下发：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">dev_pm_set_wake_irq → enable_irq_wake → wakeupgen.irq_set_wake</span><br><span class="line"> → SIP SET_WAKEUP_SRC（arg = GIC SPI 200）</span><br><span class="line"> → OP-TEE → msgbox → E907 client_set_wupirq_handle</span><br><span class="line"> → GET_ROOT_IRQ(200) + 32 = CPUX_ALARM0_IRQ(232)</span><br><span class="line"> → mask PM_WAKEUP_MASK_RTC_ALARM0</span><br></pre></td></tr></table></figure>
+
+<p>要点：</p>
+<ul>
+<li>E907 是 always-on 域的 PM&#x2F;SCP，super standby 时只有它能监视唤醒源并恢复系统；ARM 核和 DRAM 都会掉电。</li>
+<li>OP-TEE 的 <code>SET_WAKEUP_SRC</code> 是同步等 E907 ACK 的，<strong>预编译 OP-TEE 里没有超时</strong>；E907 没跑就会永久卡在 secure monitor。</li>
+<li>因此 <code>echo mem</code> 卡住不是“睡过去醒不来”，而是挂在 <code>enable_irq_wake</code> 的 SMC（或后续 PSCI）里。</li>
+</ul>
+<h2 id="调试时出现的问题"><a href="#调试时出现的问题" class="headerlink" title="调试时出现的问题"></a>调试时出现的问题</h2><p>执行以下命令时，发现无法唤醒：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">echo +30 &gt; /sys/class/rtc/rtc1/wakealarm</span><br><span class="line">echo mem &gt; /sys/power/state</span><br></pre></td></tr></table></figure>
+
+<p>排查：</p>
+<ul>
+<li>内置 RTC 正常：<code>/sys/class/rtc/rtc1/name</code> &#x3D; <code>sunxi-rtc 7090000.rtc</code>；<code>since_epoch</code> 递增；<code>device/power/wakeup</code> &#x3D; <code>enabled</code>；<code>wakealarm</code> 存在。</li>
+<li>RTC alarm 醒着时能触发：<code>echo +5 &gt; rtc1/wakealarm</code> 后 <code>/proc/interrupts</code> 里 <code>wakeupgen 200 Level 7090000.rtc</code> 计数 2→3。</li>
+<li>OP-TEE 正常：<code>/dev/tee0</code>、<code>/dev/teepriv0</code>；<code>dmesg: optee revision 3.7 (807754be)</code>。</li>
+<li><code>cat /sys/class/sunxi_standby/pmu_wakeup_source</code> 返回 <code>Invalid argument</code>（”wakeup source is not from pmu”）——T153 无 PMU 唤醒源时的预期返回，说明 OP-TEE SMC 入口是活的。</li>
+<li><strong>E907 rproc offline</strong>：</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">/sys/class/remoteproc/remoteproc0/state -&gt; offline</span><br><span class="line">dmesg:</span><br><span class="line">  sunxi-rproc 1a00000.e907_rproc: find rproc standby error</span><br><span class="line">  sunxi-rproc 1a00000.e907_rproc: mbox_request_channel_byname() could not locate channel named &quot;arm-crashdump&quot;</span><br><span class="line">  sunxi-rproc 1a00000.e907_rproc: The bootloader doesn&#x27;t boot up the remoteproc when auto-boot is enabled!</span><br><span class="line">  sunxi-rproc 1a00000.e907_rproc: is_using_kernel_fw: 0</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>echo 30000 &gt; /sys/class/sunxi_standby/time_to_wakeup_ms</code> 卡死不返回（内部就是 <code>invoke_scp_fn_smc(SET_WAKEUP_SRC, ...)</code>），证明 SMC→E907 ACK 链路断了。</li>
+<li><code>echo mem</code> 串口最后到 <code>PM: suspend entry (deep)</code> &#x2F; <code>printk: Suspending console(s)</code> &#x2F; ehci1 日志，之后不醒。</li>
+<li>注意：<code>time_to_wakeup_ms</code> 用 type 3（timer），E907 的 <code>cpu_irq_map</code> 本来就没有对应项（会打印 <code>unsupport wupirq</code>），<strong>不是受支持的唤醒方式</strong>；但它的卡死仍然能证明 SMC→E907 不通。</li>
+</ul>
+<h2 id="E907-running-后验证"><a href="#E907-running-后验证" class="headerlink" title="E907 running 后验证"></a>E907 running 后验证</h2><figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">echo start &gt; /sys/class/remoteproc/remoteproc0/state</span><br><span class="line">echo +30 &gt; /sys/class/rtc/rtc1/wakealarm</span><br><span class="line">echo mem &gt; /sys/power/state</span><br></pre></td></tr></table></figure>
+
+<p>期望：<code>SET_WAKEUP_SRC</code> 不再卡，RTC 闹钟能唤醒。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/RTC/" rel="tag"># RTC</a>
+              <a href="/tags/PM/" rel="tag"># PM</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/11/16/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%E5%9B%A0%E4%B8%80%E6%AC%A1%E9%87%8D%E6%9E%84%E5%BC%95%E8%B5%B7%E7%9A%84%E8%B0%83%E5%BA%A6%E5%99%A8%E5%94%A4%E9%86%92%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%8F%90%E4%BA%A4/" rel="prev" title="Linux - 深入分析因一次重构引起的调度器唤醒丢失的提交">
+                  <i class="fa fa-angle-left"></i> Linux - 深入分析因一次重构引起的调度器唤醒丢失的提交
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/" rel="next" title="Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行">
+                  Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="背景：T153 的 AMP 架构T153 即全志 sun8iw22p1，主控为 4 × Cortex-A7（32 位，enable-method &#x3D; psci，见 &#x2F;bsp&#x2F;configs&#x2F;linux-5.10-rt&#x2F;sun8iw22p1.dtsi）+ 1 × E907（RISC-V）。AMP（非对称多处理）方案下各核分工：    核 用途 镜像">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="T153 - 支持 A7 裸核运行裸机程序">
+<meta property="og:url" content="http://example.com/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="背景：T153 的 AMP 架构T153 即全志 sun8iw22p1，主控为 4 × Cortex-A7（32 位，enable-method &#x3D; psci，见 &#x2F;bsp&#x2F;configs&#x2F;linux-5.10-rt&#x2F;sun8iw22p1.dtsi）+ 1 × E907（RISC-V）。AMP（非对称多处理）方案下各核分工：    核 用途 镜像">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-08-19T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:23:17.177Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="AMP">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="T153">
+<meta property="article:tag" content="remoteproc">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="http://example.com/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/","path":"2026/08/20/配置/allwinner/T153 支持 A7 裸核运行裸机程序/","title":"T153 - 支持 A7 裸核运行裸机程序"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>T153 - 支持 A7 裸核运行裸机程序 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%83%8C%E6%99%AF%EF%BC%9AT153-%E7%9A%84-AMP-%E6%9E%B6%E6%9E%84"><span class="nav-number">1.</span> <span class="nav-text">背景：T153 的 AMP 架构</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%AE%BE%E5%A4%87%E6%A0%91%E8%AF%A6%E8%A7%A3"><span class="nav-number">2.</span> <span class="nav-text">设备树详解</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80%EF%BC%88reserved-memory%EF%BC%89"><span class="nav-number">2.1.</span> <span class="nav-text">内存布局（reserved-memory）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#sunxi-amp-%E8%8A%82%E7%82%B9%EF%BC%88%E6%9C%AC%E6%8F%90%E4%BA%A4%E6%96%B0%E5%A2%9E%E6%95%B4%E4%B8%AA%E8%8A%82%E7%82%B9%EF%BC%89"><span class="nav-number">2.2.</span> <span class="nav-text">sunxi-amp 节点（本提交新增整个节点）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#arm-baremetal-rproc-%E8%8A%82%E7%82%B9"><span class="nav-number">2.3.</span> <span class="nav-text">arm_baremetal_rproc 节点</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B"><span class="nav-number">3.</span> <span class="nav-text">构建与启动流程</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="T153 - 支持 A7 裸核运行裸机程序 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          T153 - 支持 A7 裸核运行裸机程序
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-08-20 00:00:00" itemprop="dateCreated datePublished" datetime="2026-08-20T00:00:00+08:00">2026-08-20</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:23:17" itemprop="dateModified" datetime="2026-12-14T21:23:17+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E9%85%8D%E7%BD%AE/" itemprop="url" rel="index"><span itemprop="name">配置</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>1.1k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>4 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="背景：T153-的-AMP-架构"><a href="#背景：T153-的-AMP-架构" class="headerlink" title="背景：T153 的 AMP 架构"></a>背景：T153 的 AMP 架构</h2><p>T153 即全志 sun8iw22p1，主控为 <strong>4 × Cortex-A7（32 位，enable-method &#x3D; psci，见 <strong>&#x2F;bsp&#x2F;configs&#x2F;linux-5.10-rt&#x2F;sun8iw22p1.dtsi</strong>）+ 1 × E907（RISC-V）</strong>。AMP（非对称多处理）方案下各核分工：</p>
+<table>
+<thead>
+<tr>
+<th>核</th>
+<th>用途</th>
+<th>镜像</th>
+<th>由谁拉起</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU0 &#x2F; CPU1 (A7)</td>
+<td>Linux</td>
+<td>—</td>
+<td>boot0 → uboot → kernel</td>
+</tr>
+<tr>
+<td><strong>CPU2 (A7, cpu-id 0x2)</strong></td>
+<td><strong>32 位裸机程序（新增）</strong></td>
+<td><code>amp_arm_bare.bin</code></td>
+<td>kernel 阶段 remoteproc</td>
+</tr>
+<tr>
+<td>CPU3 (A7, cpu-id 0x3)</td>
+<td>amp0，镜像名 <code>amp-freertos</code></td>
+<td>—</td>
+<td>dts 中声明，boot-stage &#x3D; kernel</td>
+</tr>
+<tr>
+<td>E907 (RISC-V)</td>
+<td>FreeRTOS RTOS demo</td>
+<td><code>t153_e907_demo</code></td>
+<td><code>e907_rproc</code>（kernel 阶段）</td>
+</tr>
+</tbody></table>
+<span id="more"></span>
+
+
+<p><strong>新增一个 <strong><code>arm_baremetal_rproc</code></strong> 设备树节点，让 Linux 用 remoteproc 框架把 <strong><code>amp_arm_bare.bin</code></strong> 加载到 DDR、offline 掉 CPU2、再经 PSCI 把 CPU2 从裸机入口地址拉起来</strong>；同时改好 GIC、串口、构建配置等配套。</p>
+<h2 id="设备树详解"><a href="#设备树详解" class="headerlink" title="设备树详解"></a>设备树详解</h2><h3 id="内存布局（reserved-memory）"><a href="#内存布局（reserved-memory）" class="headerlink" title="内存布局（reserved-memory）"></a>内存布局（reserved-memory）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">0x00040000  176KB   rv_sram_reserved        E907 SRAM A2</span><br><span class="line">0x43d00000          amp0 entry-addr（E907 侧入口）</span><br><span class="line">0x44000000  2MB     e907_mem_fw             E907 ELF 暂存（boot0/uboot 加载地址）</span><br><span class="line">0x44200000  2MB ★  arm_baremetal_reserved  A7 裸机运行区（no-map，入口地址）</span><br><span class="line">0x46000000  2MB ★  arm_baremetal_mem_fw    A7 裸机 ELF 暂存（fw-region / load-addr）</span><br><span class="line">0x4F000000  ...     rv_vdev0buffer / vring / rpbuf   E907 rpmsg 区域</span><br><span class="line">0x4F700000  8MB     e907_dram_reserved      E907 DRAM 保留</span><br></pre></td></tr></table></figure>
+
+<p>★ 为新增。两块新区域的关系：</p>
+<ul>
+<li><code>arm_baremetal_mem_fw</code>（0x46000000）：rproc 加载固件时的<strong>中转区</strong>（注释写明 “boot0 &amp; uboot0 load elf addr”，即 uboot 先行启动场景也用这里放 ELF）；</li>
+<li><code>arm_baremetal_reserved</code>（0x44200000，<code>no-map</code>）：裸机程序<strong>实际运行区</strong>，对应裸机 defconfig 里的 <code>CONFIG_RAM_START_ADDRESS=0x44200000</code>、<code>CONFIG_RAM_LENGTH=0x200000</code>、<code>CONFIG_STACK_SIZE=0x10000</code>。<code>no-map</code> 保证内核不会把它映射进线性映射区。</li>
+</ul>
+<h3 id="sunxi-amp-节点（本提交新增整个节点）"><a href="#sunxi-amp-节点（本提交新增整个节点）" class="headerlink" title="sunxi-amp 节点（本提交新增整个节点）"></a><code>sunxi-amp</code> 节点（本提交新增整个节点）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line">sunxi_amp: sunxi-amp &#123;</span><br><span class="line">    compatible = &quot;sunxi,amp&quot;;</span><br><span class="line">    amp-count = &lt;2&gt;;</span><br><span class="line"></span><br><span class="line">    amp0: amp0 &#123;   /* E907 侧 */</span><br><span class="line">        cpu-id = &lt;0x3&gt;;</span><br><span class="line">        entry-addr = &lt;0x43d00000&gt;;</span><br><span class="line">        load-addr  = &lt;0x44000000&gt;;</span><br><span class="line">        arch = &lt;0&gt;;            /* 0:arm 1:arm64 */</span><br><span class="line">        image = &quot;amp-freertos&quot;;</span><br><span class="line">        boot-stage = &quot;kernel&quot;;</span><br><span class="line">    &#125;;</span><br><span class="line"></span><br><span class="line">    amp1: amp1 &#123;   /* A7 裸机侧（本提交的主角） */</span><br><span class="line">        cpu-id = &lt;0x2&gt;;        /* CPU2，即 PSCI_CPU_ON 的 MPIDR */</span><br><span class="line">        entry-addr = &lt;0x44200000&gt;;</span><br><span class="line">        load-addr  = &lt;0x46000000&gt;;</span><br><span class="line">        arch = &lt;0&gt;;            /* 32 位 ARM */</span><br><span class="line">        image = &quot;amp-arm&quot;;</span><br><span class="line">        boot-stage = &quot;kernel&quot;; /* 由 kernel 阶段拉起 */</span><br><span class="line">    &#125;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>要点：</p>
+<ul>
+<li><code>boot-stage = &quot;kernel&quot;</code>：远核由<strong>内核 rproc</strong> 启动，Linux 起来之前 CPU2 处于 offline；若改为其它值（uboot&#x2F;boot0 阶段启动），则进入 §4 的 fastboot 分支。</li>
+<li>这个节点是“单一事实来源”：<strong>uboot 的 <strong><code>sunxi_amp</code></strong> 命令</strong>（<!-- 这是一个链接，标题为：../brandy/brandy-2.0/u-boot-bsp/cmd/sunxi_amp.c --><br><a href="../brandy/brandy-2.0/u-boot-bsp/cmd/sunxi_amp.c">..&#x2F;brandy&#x2F;brandy-2.0&#x2F;u-boot-bsp&#x2F;cmd&#x2F;sunxi_amp.c</a>）与<strong>内核 rproc</strong>（通过 <code>boot-amp</code> phandle）都解析同一份 <code>cpu-id / entry-addr / load-addr / arch / boot-stage</code>。</li>
+<li><code>cpu-id = &lt;0x2&gt;</code> 正是提交标题里“仅限在 CPU2”的由来：A7 裸机只在这颗核上验证&#x2F;预留。</li>
+</ul>
+<h3 id="arm-baremetal-rproc-节点"><a href="#arm-baremetal-rproc-节点" class="headerlink" title="arm_baremetal_rproc 节点"></a><code>arm_baremetal_rproc</code> 节点</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">arm_baremetal_rproc: arm_baremetal_rproc@0 &#123;</span><br><span class="line">    compatible = &quot;allwinner,arm-barematal-rproc&quot;;   /* 注意：barematal 是历史拼写错误 */</span><br><span class="line">    /* core2 chn0 */</span><br><span class="line">    mboxes = &lt;&amp;msgbox_core0 4&gt;;      /* 核间 kick 通道（msgbox core0 的 chn4） */</span><br><span class="line">    mbox-names = &quot;arm-kick&quot;;</span><br><span class="line">    memory-mappings = &lt;0x40000000 0x40000000 0x40000000&gt;;  /* DDR 前 1GB 的 DA=PA 映射 */</span><br><span class="line">    memory-region = &lt;&amp;arm_baremetal_reserved&gt;;  /* 运行区 */</span><br><span class="line">    fw-region = &lt;&amp;arm_baremetal_mem_fw&gt;;        /* 固件中转区 */</span><br><span class="line">    boot-amp = &lt;&amp;amp1&gt;;               /* 指向上面 amp1，取 cpu-id/entry 等 */</span><br><span class="line">    firmware-name = &quot;amp_arm_bare.bin&quot;;  /* /lib/firmware/ 下的固件名 */</span><br><span class="line">    //auto-boot;                      /* 注释掉 → 不随 kernel 自动启动，需手动 start */</span><br><span class="line">    only-boot;                        /* 只拉起裸核，不解析 rsc table（无 rpmsg） */</span><br><span class="line">    share-irq = &quot;arm-baremetal&quot;;      /* 绑定共享中断框架 */</span><br><span class="line">    status = &quot;okay&quot;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>消费该节点的驱动在 <strong>bsp 目录</strong>（不是内核树内）：<!-- 这是一个链接，标题为：../bsp/drivers/remoteproc/sunxi_rproc.c --><br><a href="../bsp/drivers/remoteproc/sunxi_rproc.c">..&#x2F;bsp&#x2F;drivers&#x2F;remoteproc&#x2F;sunxi_rproc.c</a> 中 <code>{ .compatible = &quot;allwinner,arm-barematal-rproc&quot;, .data = &quot;arm_baremetal&quot; }</code>，实际启动逻辑在 <code>CONFIG_AW_REMOTEPROC_ARM_BOOT</code> 对应的 <!-- 这是一个链接，标题为：../bsp/drivers/remoteproc/sunxi_rproc_arm_boot.c --><br><a href="../bsp/drivers/remoteproc/sunxi_rproc_arm_boot.c">..&#x2F;bsp&#x2F;drivers&#x2F;remoteproc&#x2F;sunxi_rproc_arm_boot.c</a>。</p>
+<p><code>sunxi_rproc_arm_start()</code> 的启动三部曲（bsp 驱动，本提交未改但机制在此生效）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">for</span> (i = <span class="number">0</span>; i &lt; AMP_CPUS; i++)</span><br><span class="line">        sunxi_rproc_arm_cpu_hotplug(cfg-&gt;cpu_id[i], <span class="literal">false</span>);  <span class="comment">/* ① device_offline() 把 CPU2 从 Linux 摘掉 */</span></span><br><span class="line">sunxi_rproc_arm_reset(rproc_priv);                           <span class="comment">/* ② 复位该核 */</span></span><br><span class="line">arm_smccc_smc(PSCI_CPU_ON, cfg-&gt;cpu_id[<span class="number">0</span>], pc_entry, ...);   <span class="comment">/* ③ PSCI 在入口地址(0x44200000)上电 CPU2 */</span></span><br></pre></td></tr></table></figure>
+
+<p>属性速查：</p>
+<table>
+<thead>
+<tr>
+<th>属性</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mboxes = &lt;&amp;msgbox_core0 4&gt;</code></td>
+<td>msgbox core0 通道 4，作为 <code>arm-kick</code>（Linux → 裸机的核间通知；后续 coredump 提交又加了 chn5 <code>arm-crashdump</code>）</td>
+</tr>
+<tr>
+<td><code>memory-mappings</code></td>
+<td>远核地址空间授权范围（DA&#x2F;PA 一致的 DDR 前 1GB）</td>
+</tr>
+<tr>
+<td><code>only-boot</code></td>
+<td>只启动裸核、不解析 resource table —— <strong>本阶段没有 rpmsg</strong>；d20b4d2b4 为支持 rpmsg 把它去掉了</td>
+</tr>
+<tr>
+<td><code>auto-boot</code>（注释）</td>
+<td>不自动启动；需 <code>echo start &gt; /sys/class/remoteproc/remoteprocX/state</code></td>
+</tr>
+<tr>
+<td><code>share-irq = &quot;arm-baremetal&quot;</code></td>
+<td>绑定 <!-- 这是一个链接，标题为：../bsp/drivers/remoteproc/sunxi_share_interrupt/ --></td>
+</tr>
+<tr>
+<td><a href="../bsp/drivers/remoteproc/sunxi_share_interrupt/">..&#x2F;bsp&#x2F;drivers&#x2F;remoteproc&#x2F;sunxi_share_interrupt&#x2F;</a> 的共享中断框架（<code>sun8iw22-share-irq.h</code> 中按 PA…PK GPIO 组的 IRQ 表），用于外设中断在两核间共享</td>
+<td></td>
+</tr>
+</tbody></table>
+<h2 id="构建与启动流程"><a href="#构建与启动流程" class="headerlink" title="构建与启动流程"></a>构建与启动流程</h2><p>整体编译，会顺便编译 A7 裸机程序：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">./build.sh</span><br></pre></td></tr></table></figure>
+
+<hr>
+<p>只编译裸机程序：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">./build.sh baremetal</span><br></pre></td></tr></table></figure>
+
+<p>编译成功的镜像在SDK根目录的 <code>&lt;SDK&gt;/device/config/chips/t153/bin/amp_arm_bare.bin</code>。</p>
+<hr>
+<p>在评估板运行A7裸机：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">echo start &gt; /sys/class/remoteproc/remoteproc1/state</span><br></pre></td></tr></table></figure>
+
+
+
+
+
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/remoteproc/" rel="tag"># remoteproc</a>
+              <a href="/tags/AMP/" rel="tag"># AMP</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/" rel="prev" title="T153 - Panic后日志转储（NandFlash版本）">
+                  <i class="fa fa-angle-left"></i> T153 - Panic后日志转储（NandFlash版本）
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/" rel="next" title="T153 - A7裸核coredump">
+                  T153 - A7裸核coredump <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

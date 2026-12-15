@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="概述本次改动在 **T153 **平台上启用 pstore 块设备后端，用于在内核发生 panic &#x2F; oops 时，将控制台日志（console）、用户态消息（pmsg）等关键信息持久化写入 eMMC&#x2F;SD 上的专用分区；系统重启后，可通过 pstore 文件系统读回上一次崩溃的现场日志，辅助定位疑难死机问题。">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="T153 - Panic后日志转储（eMMC版本）">
+<meta property="og:url" content="http://example.com/2026/08/09/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88eMMC%E7%89%88%E6%9C%AC%EF%BC%89/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="概述本次改动在 **T153 **平台上启用 pstore 块设备后端，用于在内核发生 panic &#x2F; oops 时，将控制台日志（console）、用户态消息（pmsg）等关键信息持久化写入 eMMC&#x2F;SD 上的专用分区；系统重启后，可通过 pstore 文件系统读回上一次崩溃的现场日志，辅助定位疑难死机问题。">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-08-08T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:20:22.418Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="T153">
+<meta property="article:tag" content="eMMC">
+<meta property="article:tag" content="pstore">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="http://example.com/2026/08/09/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88eMMC%E7%89%88%E6%9C%AC%EF%BC%89/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/08/09/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88eMMC%E7%89%88%E6%9C%AC%EF%BC%89/","path":"2026/08/09/配置/allwinner/T153 Panic后日志转储（eMMC版本）/","title":"T153 - Panic后日志转储（eMMC版本）"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>T153 - Panic后日志转储（eMMC版本） | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E8%BF%B0"><span class="nav-number">1.</span> <span class="nav-text">概述</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%83%8C%E6%99%AF%E4%B8%8E%E7%9B%AE%E7%9A%84"><span class="nav-number">2.</span> <span class="nav-text">背景与目的</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%95%B0%E6%8D%AE%E6%B5%81"><span class="nav-number">3.</span> <span class="nav-text">整体架构与数据流</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%84%E4%BB%B6%E5%85%B3%E7%B3%BB"><span class="nav-number">3.1.</span> <span class="nav-text">组件关系</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E6%B5%81%EF%BC%88%E7%AB%AF%E5%88%B0%E7%AB%AF%EF%BC%89"><span class="nav-number">3.2.</span> <span class="nav-text">数据流（端到端）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%94%B9%E5%8A%A8%E6%B8%85%E5%8D%95"><span class="nav-number">4.</span> <span class="nav-text">改动清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%AF%A6%E7%BB%86%E6%94%B9%E5%8A%A8%E8%AF%B4%E6%98%8E"><span class="nav-number">5.</span> <span class="nav-text">详细改动说明</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E6%A0%B8%E9%A9%B1%E5%8A%A8%E5%85%BC%E5%AE%B9%E6%80%A7%E9%80%82%E9%85%8D%EF%BC%88%E6%A0%B8%E5%BF%83%EF%BC%89"><span class="nav-number">5.1.</span> <span class="nav-text">内核驱动兼容性适配（核心）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#pstore-device-info-%E7%BB%93%E6%9E%84%E4%BD%93%E5%B8%83%E5%B1%80%EF%BC%88%E5%A4%B4%E6%96%87%E4%BB%B6%EF%BC%89"><span class="nav-number">5.1.1.</span> <span class="nav-text">pstore_device_info 结构体布局（头文件）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#5-1-2-block-device-%E6%89%87%E5%8C%BA%E8%AE%BF%E9%97%AE-API%EF%BC%88%E6%BA%90%E6%96%87%E4%BB%B6%EF%BC%89"><span class="nav-number">5.1.2.</span> <span class="nav-text">5.1.2 block_device 扇区访问 API（源文件）</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E6%A0%B8%E9%85%8D%E7%BD%AE%EF%BC%88defconfig%EF%BC%89"><span class="nav-number">5.2.</span> <span class="nav-text">内核配置（defconfig）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%96%B0%E5%A2%9E-pstore-%E5%88%86%E5%8C%BA"><span class="nav-number">5.3.</span> <span class="nav-text">新增 pstore 分区</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%8C%82%E8%BD%BD-pstore-%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F"><span class="nav-number">5.4.</span> <span class="nav-text">挂载 pstore 文件系统</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#U-Boot-%E5%90%AF%E5%8A%A8%E5%8F%82%E6%95%B0%EF%BC%88env-cfg%EF%BC%89"><span class="nav-number">5.5.</span> <span class="nav-text">U-Boot 启动参数（env.cfg）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%85%B3%E9%94%AE%E5%8F%82%E6%95%B0%E8%AF%B4%E6%98%8E"><span class="nav-number">6.</span> <span class="nav-text">6. 关键参数说明</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BD%BF%E7%94%A8%E4%B8%8E%E9%AA%8C%E8%AF%81"><span class="nav-number">7.</span> <span class="nav-text">使用与验证</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BC%96%E8%AF%91%E9%AA%8C%E8%AF%81"><span class="nav-number">7.1.</span> <span class="nav-text">编译验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%A7%A6%E5%8F%91-panic%EF%BC%88%E6%B5%8B%E8%AF%95%E7%94%A8%EF%BC%89"><span class="nav-number">7.2.</span> <span class="nav-text">触发 panic（测试用）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AF%BB%E5%8F%96-panic-%E6%97%A5%E5%BF%97"><span class="nav-number">7.3.</span> <span class="nav-text">读取 panic 日志</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%AB%98%E7%BA%A7%E5%8A%9F%E8%83%BD%E9%85%8D%E7%BD%AE"><span class="nav-number">8.</span> <span class="nav-text">高级功能配置</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%86%E5%8C%BA%E7%9A%84%E7%A9%BA%E9%97%B4%E5%88%86%E5%B8%83"><span class="nav-number">8.1.</span> <span class="nav-text">分区的空间分布</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%9B%B4%E5%A4%9A%E7%9A%84%E5%86%85%E6%A0%B8%E5%8F%82%E6%95%B0%E9%85%8D%E7%BD%AE"><span class="nav-number">8.2.</span> <span class="nav-text">更多的内核参数配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84%EF%BC%9A%E4%B8%89%E5%B1%82"><span class="nav-number">8.3.</span> <span class="nav-text">整体架构：三层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#pstore-%E5%89%8D%E7%AB%AF%E8%AF%A6%E8%A7%A3"><span class="nav-number">8.4.</span> <span class="nav-text">pstore 前端详解</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#kmsg%EF%BC%88%E5%86%85%E6%A0%B8%E6%97%A5%E5%BF%97%E5%BF%AB%E7%85%A7%EF%BC%8C%E6%9C%80%E5%B8%B8%E7%94%A8%EF%BC%89"><span class="nav-number">8.4.1.</span> <span class="nav-text">kmsg（内核日志快照，最常用）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#console%EF%BC%88%E6%8E%A7%E5%88%B6%E5%8F%B0%E6%8C%81%E7%BB%AD%E8%AE%B0%E5%BD%95%EF%BC%89"><span class="nav-number">8.4.2.</span> <span class="nav-text">console（控制台持续记录）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#pmsg%EF%BC%88%E7%94%A8%E6%88%B7%E7%A9%BA%E9%97%B4%E5%86%99%EF%BC%89"><span class="nav-number">8.4.3.</span> <span class="nav-text">pmsg（用户空间写）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ftrace%EF%BC%88%E5%87%BD%E6%95%B0%E8%B7%9F%E8%B8%AA%EF%BC%89"><span class="nav-number">8.4.4.</span> <span class="nav-text">ftrace（函数跟踪）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E6%80%BB%E5%AF%B9%E6%AF%94%E8%A1%A8"><span class="nav-number">8.4.5.</span> <span class="nav-text">总对比表</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AF%BB%E5%9B%9E%E6%96%B9%E5%BC%8F"><span class="nav-number">8.5.</span> <span class="nav-text">读回方式</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9"><span class="nav-number">9.</span> <span class="nav-text">注意事项</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%E5%BD%95%EF%BC%9A%E7%9B%B8%E5%85%B3%E6%BA%90%E7%A0%81%E7%B4%A2%E5%BC%95"><span class="nav-number">10.</span> <span class="nav-text">附录：相关源码索引</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/08/09/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88eMMC%E7%89%88%E6%9C%AC%EF%BC%89/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="T153 - Panic后日志转储（eMMC版本） | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          T153 - Panic后日志转储（eMMC版本）
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-08-09 00:00:00" itemprop="dateCreated datePublished" datetime="2026-08-09T00:00:00+08:00">2026-08-09</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:20:22" itemprop="dateModified" datetime="2026-12-14T21:20:22+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E9%85%8D%E7%BD%AE/" itemprop="url" rel="index"><span itemprop="name">配置</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>3.6k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>13 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h2><p>本次改动在 **T153 **平台上启用 <strong>pstore 块设备后端</strong>，用于在内核发生 <strong>panic &#x2F; oops</strong> 时，将控制台日志（console）、用户态消息（pmsg）等关键信息持久化写入 eMMC&#x2F;SD 上的专用分区；系统重启后，可通过 <code>pstore</code> 文件系统读回上一次崩溃的现场日志，辅助定位疑难死机问题。</p>
+<span id="more"></span>
+
+<p>改动同时包含一处必要的内核版本兼容性适配：本 BSP 的 pstore&#x2F;blk 驱动是按较新的上游写法实现，而当前平台内核为 <strong>linux-5.10</strong>，因此需要对 <code>block_device</code> 相关 API 与 <code>pstore_device_info</code> 结构体布局做版本兼容封装。</p>
+<h2 id="背景与目的"><a href="#背景与目的" class="headerlink" title="背景与目的"></a>背景与目的</h2><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>问题</td>
+<td>设备在现场发生 panic 后重启，串口日志丢失，无法复现&#x2F;定位根因</td>
+</tr>
+<tr>
+<td>目标</td>
+<td>panic 时把 console &#x2F; pmsg 落盘到独立分区，重启后可读回</td>
+</tr>
+<tr>
+<td>方案</td>
+<td>采用 Allwinner 自研的 <code>AW_PSTORE_BLK</code> 块设备后端 + <code>AW_MMC_PSTORE_PANIC</code> panic 写支持</td>
+</tr>
+<tr>
+<td>为何需要改驱动</td>
+<td>pstore&#x2F;blk 驱动按上游 5.12&#x2F;5.15 写法实现，需向下兼容 5.10</td>
+</tr>
+</tbody></table>
+<h2 id="整体架构与数据流"><a href="#整体架构与数据流" class="headerlink" title="整体架构与数据流"></a>整体架构与数据流</h2><h3 id="组件关系"><a href="#组件关系" class="headerlink" title="组件关系"></a>组件关系</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">┌─────────────────────────────────────────────────────────────┐</span><br><span class="line">│                      Linux pstore 子系统（前端）              │</span><br><span class="line">│   CONFIG_PSTORE / CONFIG_PSTORE_CONSOLE / CONFIG_PSTORE_PMSG │</span><br><span class="line">│            （panic 发生时收集 console、pmsg 日志）            │</span><br><span class="line">└───────────────────────────┬─────────────────────────────────┘</span><br><span class="line">                            │ pstore_zone 接口</span><br><span class="line">                            ▼</span><br><span class="line">┌─────────────────────────────────────────────────────────────┐</span><br><span class="line">│        AW_PSTORE_BLK 块设备后端  sunxi_blkpstore.c           │</span><br><span class="line">│  （把日志按区段写入指定的块设备分区：pstore 分区）             │</span><br><span class="line">└───────────────────────────┬─────────────────────────────────┘</span><br><span class="line">                            │ panic 上下文块 IO</span><br><span class="line">                            ▼</span><br><span class="line">┌─────────────────────────────────────────────────────────────┐</span><br><span class="line">│   AW_MMC_PSTORE_PANIC  sunxi-mmc-pstore-panic.c             │</span><br><span class="line">│  （panic 时常规 IO 路径不可用，由 MMC host 直接把数据写到卡） │</span><br><span class="line">└───────────────────────────┬─────────────────────────────────┘</span><br><span class="line">                            ▼</span><br><span class="line">                   eMMC / SD 卡：pstore 分区</span><br></pre></td></tr></table></figure>
+
+<h3 id="数据流（端到端）"><a href="#数据流（端到端）" class="headerlink" title="数据流（端到端）"></a>数据流（端到端）</h3><ol>
+<li>内核发生 panic &#x2F; oops，pstore 前端采集 console &#x2F; pmsg 日志。</li>
+<li><code>sunxi_blkpstore</code> 通过 <code>pstore_zone</code> 将日志写入 <code>pstore</code> 分区。</li>
+<li>panic 上下文中常规块设备 IO 不可用，由 <code>sunxi-mmc-pstore-panic</code> 提供底层 MMC 写入。</li>
+<li>系统重启，用户态按 <code>fstab</code> 自动挂载 <code>pstore</code> 文件系统到 <code>/sys/fs/pstore</code>。</li>
+<li>读取 <code>/sys/fs/pstore/</code> 下的文件即可获得上一次崩溃的现场日志。</li>
+</ol>
+<h2 id="改动清单"><a href="#改动清单" class="headerlink" title="改动清单"></a>改动清单</h2><table>
+<thead>
+<tr>
+<th>#</th>
+<th>文件</th>
+<th>类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>bsp/include/linux/sunxi_blkpstore.h</code></td>
+<td>兼容适配</td>
+<td>5.10 下自定义 <code>pstore_device_info</code> 结构（含 <code>zone</code>）</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>bsp/drivers/pstore/sunxi_blkpstore.c</code></td>
+<td>兼容适配</td>
+<td>封装 <code>bdev_nr_sectors</code> &#x2F; <code>bd_start_sect</code> 跨版本访问</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>device/.../demo/linux-5.10-rt/buildroot_linux_defconfig</code></td>
+<td>内核配置</td>
+<td>启用 PSTORE 子系统及 AW 块设备&#x2F;MMC panic 驱动</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>device/.../demo/buildroot/sys_partition.fex</code></td>
+<td>分区表</td>
+<td>新增 <code>pstore</code> 分区（512 扇区 &#x3D; 256KB）</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>buildroot/.../rootfs_overlay/etc/fstab</code></td>
+<td>根文件系统</td>
+<td>自动挂载 <code>pstore</code> 文件系统到 <code>/sys/fs/pstore</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>device/.../demo/buildroot/env.cfg</code></td>
+<td>启动参数</td>
+<td>配置并传递 pstore 块设备号给内核</td>
+</tr>
+</tbody></table>
+<h2 id="详细改动说明"><a href="#详细改动说明" class="headerlink" title="详细改动说明"></a>详细改动说明</h2><h3 id="内核驱动兼容性适配（核心）"><a href="#内核驱动兼容性适配（核心）" class="headerlink" title="内核驱动兼容性适配（核心）"></a>内核驱动兼容性适配（核心）</h3><p>当前平台内核为 linux-5.10，而 pstore&#x2F;blk 驱动代码按上游较新版本实现，存在两处不兼容点。</p>
+<h4 id="pstore-device-info-结构体布局（头文件）"><a href="#pstore-device-info-结构体布局（头文件）" class="headerlink" title="pstore_device_info 结构体布局（头文件）"></a><code>pstore_device_info</code> 结构体布局（头文件）</h4><p><code>bsp/include/linux/sunxi_blkpstore.h</code></p>
+<ul>
+<li><strong>背景</strong>：上游 <code>&lt;linux/pstore_blk.h&gt;</code> 中 <code>pstore_device_info</code> 的定义随版本变化：<ul>
+<li><strong>5.10</strong>：扁平结构（直接包含 flags、major、part_size、panic_write 等，<strong>无 zone 成员</strong>）。</li>
+<li><strong>5.15+</strong>：含 <code>struct pstore_zone_info zone</code> 成员。</li>
+</ul>
+</li>
+<li><strong>冲突点</strong>：本 BSP 的 <code>sunxi_blkpstore.c</code> 按 5.15 布局使用 <code>dev-&gt;zone</code>，直接放在 5.10 上编译会因找不到 <code>zone</code> 成员而报错。</li>
+<li><strong>解决方案</strong>：</li>
+</ul>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/version.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">if</span> LINUX_VERSION_CODE &gt;= KERNEL_VERSION(5, 15, 0)</span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/pstore_blk.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line"><span class="comment">/* 5.10 的 pstore_device_info 为扁平结构(无 zone)，此处按 5.15 布局自定义兼容结构 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">pstore_device_info</span> &#123;</span></span><br><span class="line">    <span class="type">unsigned</span> <span class="type">int</span> flags;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">pstore_zone_info</span> <span class="title">zone</span>;</span></span><br><span class="line">&#125;;</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><strong>关键约束</strong>：5.10 下<strong>切勿</strong> <code>#include &lt;linux/pstore_blk.h&gt;</code>，否则该头文件中的扁平定义会与上方的自定义结构产生重定义冲突。</li>
+<li><strong>参考</strong>：同 BSP 内 <code>bsp/drivers/mtd/mtdpstore.c</code> 的同名处理方式。</li>
+</ul>
+<h4 id="5-1-2-block-device-扇区访问-API（源文件）"><a href="#5-1-2-block-device-扇区访问-API（源文件）" class="headerlink" title="5.1.2 block_device 扇区访问 API（源文件）"></a>5.1.2 block_device 扇区访问 API（源文件）</h4><p><code>bsp/drivers/pstore/sunxi_blkpstore.c</code></p>
+<ul>
+<li><strong>背景</strong>：以下两个接口自上游不同版本起才可用：<ul>
+<li><code>bdev_nr_sectors(bdev)</code> —— <strong>5.12</strong> 引入。</li>
+<li><code>bdev-&gt;bd_start_sect</code> 直接成员 —— <strong>5.12</strong> 起 <code>struct block_device</code> 才有该成员。</li>
+</ul>
+</li>
+<li><strong>5.10 的难点</strong>：等价信息原本通过 <code>bd_part</code>（<code>part_nr_sects_read()</code> &#x2F; <code>bd_part-&gt;start_sect</code>）访问，但 <code>part_nr_sects_read()</code> 定义在 <code>block/blk.h</code>（私有头文件），内核模块不可见。</li>
+<li><strong>解决方案</strong>：用宏封装跨版本访问：</li>
+</ul>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">if</span> LINUX_VERSION_CODE &gt;= KERNEL_VERSION(5, 12, 0)</span></span><br><span class="line">  <span class="meta">#<span class="keyword">define</span> aw_bdev_nr_sectors(bdev)   bdev_nr_sectors(bdev)</span></span><br><span class="line">  <span class="meta">#<span class="keyword">define</span> aw_bdev_start_sect(bdev)   ((bdev)-&gt;bd_start_sect)</span></span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line">  <span class="comment">/* 用块设备 inode 大小换算扇区数，避开私有 part_nr_sects_read() */</span></span><br><span class="line">  <span class="meta">#<span class="keyword">define</span> aw_bdev_nr_sectors(bdev)   (i_size_read((bdev)-&gt;bd_inode) &gt;&gt; SECTOR_SHIFT)</span></span><br><span class="line">  <span class="comment">/* get_start_sect() 是 5.10 公共内联，封装了 bd_part-&gt;start_sect 访问 */</span></span><br><span class="line">  <span class="meta">#<span class="keyword">define</span> aw_bdev_start_sect(bdev)   get_start_sect(bdev)</span></span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br></pre></td></tr></table></figure>
+
+<p>随后将 <code>register_pstore_blk()</code>、<code>aw_pstore_blk_get_bdev_info()</code> 中两处直接调用替换为兼容宏：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">bdev_info.nr_sects   = aw_bdev_nr_sectors(bdev_info.bdev);</span><br><span class="line">bdev_info.start_sect = aw_bdev_start_sect(bdev_info.bdev);</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>该改动为纯兼容性封装，<strong>不改变运行期逻辑</strong>，仅使驱动能在 5.10 内核上正确编译并读取分区起止扇区。</p>
+</blockquote>
+<h3 id="内核配置（defconfig）"><a href="#内核配置（defconfig）" class="headerlink" title="内核配置（defconfig）"></a>内核配置（defconfig）</h3><p>在 SDK 根目录打开文件：</p>
+<p><code>device/config/chips/t153/configs/demo/linux-5.10-rt/buildroot_linux_defconfig</code></p>
+<p>新增配置项：</p>
+<table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>CONFIG_PSTORE=y</code></td>
+<td>pstore 子系统总开关</td>
+</tr>
+<tr>
+<td><code>CONFIG_PSTORE_CONSOLE=y</code></td>
+<td>记录控制台日志（console）</td>
+</tr>
+<tr>
+<td><code>CONFIG_PSTORE_PMSG=y</code></td>
+<td>记录用户态 pmsg 消息</td>
+</tr>
+<tr>
+<td><code>CONFIG_AW_PSTORE_BLK=y</code></td>
+<td>Allwinner pstore 块设备后端（依赖 PSTORE &#x2F; BLOCK，自动 select PSTORE_ZONE）</td>
+</tr>
+<tr>
+<td><code>CONFIG_AW_MMC_PSTORE_PANIC=y</code></td>
+<td>MMC host panic 写支持（依赖 AW_MMC &#x2F; AW_PSTORE_BLK）</td>
+</tr>
+</tbody></table>
+<h3 id="新增-pstore-分区"><a href="#新增-pstore-分区" class="headerlink" title="新增 pstore 分区"></a>新增 pstore 分区</h3><p>在 SDK 根目录打开文件：</p>
+<p><code>device/config/chips/t153/configs/demo/buildroot/sys_partition.fex</code></p>
+<p>新增 pstore 分区：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">[partition]</span></span><br><span class="line">    <span class="attr">name</span>         = <span class="string">pstore</span></span><br><span class="line">    <span class="attr">size</span>         = <span class="string">512</span></span><br><span class="line">    <span class="attr">user_type</span>    = <span class="string">0x8000</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>size = 512</code>：单位为 512 字节扇区，即分区大小为 <strong>256 KB</strong>。</li>
+<li>默认 kmsg&#x2F;console&#x2F;pmsg 各 64KB（见 <code>AW_PSTORE_BLK_*_SIZE</code>），256KB 可满足默认容量需求。</li>
+<li>建议把该分区项追加到 sys_partition.fex 文件尾部，方便知道块设备号。</li>
+</ul>
+<p>分区的容量大小建议根据存储器的大小确定：</p>
+<table>
+<thead>
+<tr>
+<th>Flash容量</th>
+<th>建议大小</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>容量 &lt;&#x3D; 128M</td>
+<td>256K</td>
+</tr>
+<tr>
+<td>128M &lt; 容量 &lt;&#x3D; 1G</td>
+<td>512K</td>
+</tr>
+<tr>
+<td>容量 &gt; 1G</td>
+<td>1M</td>
+</tr>
+</tbody></table>
+<p>当重编镜像并烧录，进入系统后，输入以下命令查看状态：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">ls</span> -l /dev/mmcblk0*</span><br><span class="line">brw-rw----    1 root     disk      179,   0 Nov  2 09:18 /dev/mmcblk0</span><br><span class="line">brw-rw----    1 root     disk      179,   1 Nov  2 09:18 /dev/mmcblk0p1</span><br><span class="line">brw-rw----    1 root     disk      259,   2 Nov  2 09:18 /dev/mmcblk0p10</span><br><span class="line">brw-rw----    1 root     disk      259,   3 Nov  2 09:18 /dev/mmcblk0p11</span><br><span class="line">brw-rw----    1 root     disk      259,   4 Nov  2 09:18 /dev/mmcblk0p12</span><br><span class="line">brw-rw----    1 root     disk      259,   5 Nov  2 09:18 /dev/mmcblk0p13</span><br><span class="line">brw-rw----    1 root     disk      259,   6 Nov  2 09:18 /dev/mmcblk0p14</span><br><span class="line">brw-rw----    1 root     disk      179,   2 Nov  2 09:18 /dev/mmcblk0p2</span><br><span class="line">brw-rw----    1 root     disk      179,   3 Nov  2 09:18 /dev/mmcblk0p3</span><br><span class="line">brw-rw----    1 root     disk      179,   4 Nov  2 09:18 /dev/mmcblk0p4</span><br><span class="line">brw-rw----    1 root     disk      179,   5 Nov  2 09:18 /dev/mmcblk0p5</span><br><span class="line">brw-rw----    1 root     disk      179,   6 Nov  2 09:18 /dev/mmcblk0p6</span><br><span class="line">brw-rw----    1 root     disk      179,   7 Nov  2 09:18 /dev/mmcblk0p7</span><br><span class="line">brw-rw----    1 root     disk      259,   0 Nov  2 09:18 /dev/mmcblk0p8</span><br><span class="line">brw-rw----    1 root     disk      259,   1 Nov  2 09:18 /dev/mmcblk0p9</span><br><span class="line">crw-------    1 root     root      241,   0 Nov  2 09:18 /dev/mmcblk0rpmb</span><br></pre></td></tr></table></figure>
+
+<p>由于我把 pstore 分区描述追加在 sys_partition.fex 文件尾部，再结合可知 UDISK 分区是存储器的剩余空闲空间的分区，所以可知 pstore 分区是 &#x2F;dev&#x2F;mmcblk0p13 ，对应的设备号为：259, 5 。这个设备号需要记住，后续在填写内核参数时用到。</p>
+<h3 id="挂载-pstore-文件系统"><a href="#挂载-pstore-文件系统" class="headerlink" title="挂载 pstore 文件系统"></a>挂载 pstore 文件系统</h3><p>在 SDK 根目录打开文件：</p>
+<p><code>buildroot/buildroot-202205/embedsky/rootfs_overlay/etc/fstab</code></p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">pstore    /sys/fs/pstore    pstore    defaults    0    0</span><br></pre></td></tr></table></figure>
+
+<p>开机自动挂载 pstore 文件系统，用户态可直接在 <code>/sys/fs/pstore/</code> 读取上次崩溃落盘的日志。</p>
+<h3 id="U-Boot-启动参数（env-cfg）"><a href="#U-Boot-启动参数（env-cfg）" class="headerlink" title="U-Boot 启动参数（env.cfg）"></a>U-Boot 启动参数（env.cfg）</h3><p>在 SDK 根目录打开文件：</p>
+<p><code>device/config/chips/t153/configs/demo/buildroot/env.cfg</code></p>
+<p>新增变量：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">blkoops_partition</span>=<span class="string">pstore</span></span><br><span class="line"><span class="attr">blkoops_blkdev</span>=<span class="string">259:5</span></span><br></pre></td></tr></table></figure>
+
+<p>并将块设备号传入内核启动参数（<code>setargs_mmc</code> 行末尾追加）：</p>
+<figure class="highlight diff"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="deletion">- ... ion_carveout_list=$&#123;reserve_list&#125; gpt=1</span></span><br><span class="line"><span class="addition">+ ... ion_carveout_list=$&#123;reserve_list&#125; gpt=1 sunxi_blkpstore.blkdev=$&#123;blkoops_blkdev&#125;</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>sunxi_blkpstore.blkdev</code> 是 <code>sunxi_blkpstore</code> 模块的参数，用于指定 pstore 落盘的目标块设备。</li>
+<li>取值格式为 <code>&lt;major&gt;:&lt;minor&gt;</code>，此处 <code>259:5</code> 为<strong>该平台实测</strong> pstore 分区（mmcblk0p13）的主:次设备号。</li>
+</ul>
+<h2 id="6-关键参数说明"><a href="#6-关键参数说明" class="headerlink" title="6. 关键参数说明"></a>6. 关键参数说明</h2><table>
+<thead>
+<tr>
+<th>参数 &#x2F; 配置</th>
+<th>值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sunxi_blkpstore.blkdev</code></td>
+<td><code>259:5</code></td>
+<td>pstore 目标块设备主:次设备号（mmcblk0p13）</td>
+</tr>
+<tr>
+<td><code>blkoops_partition</code></td>
+<td><code>pstore</code></td>
+<td>分区名，与 <code>sys_partition.fex</code> 中 <code>name</code> 对应</td>
+</tr>
+<tr>
+<td>pstore 分区大小</td>
+<td>512 扇区 &#x2F; 256KB</td>
+<td>由 <code>sys_partition.fex</code> 的 <code>size</code> 决定</td>
+</tr>
+<tr>
+<td><code>AW_PSTORE_BLK_KMSG_SIZE</code></td>
+<td>64KB（默认）</td>
+<td>kmsg(oops&#x2F;panic) 日志大小，可在 Kconfig 调整</td>
+</tr>
+<tr>
+<td><code>AW_PSTORE_BLK_CONSOLE_SIZE</code></td>
+<td>64KB（默认）</td>
+<td>console 日志大小</td>
+</tr>
+<tr>
+<td><code>AW_PSTORE_BLK_PMSG_SIZE</code></td>
+<td>64KB（默认）</td>
+<td>pmsg 日志大小</td>
+</tr>
+<tr>
+<td>pstore 挂载点</td>
+<td><code>/sys/fs/pstore</code></td>
+<td>由 <code>fstab</code> 自动挂载</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>设备号确认方式</strong>：<code>blkoops_blkdev</code> 必须与实际分区一致。可在运行的系统上执行<br><code>cat /proc/partitions</code> 或 <code>ls -l /dev/mmcblk0p*</code> 查看主:次设备号；若分区顺序或 mmcblk 编号发生变化，需同步修改此值。</p>
+</blockquote>
+<h2 id="使用与验证"><a href="#使用与验证" class="headerlink" title="使用与验证"></a>使用与验证</h2><h3 id="编译验证"><a href="#编译验证" class="headerlink" title="编译验证"></a>编译验证</h3><p>本次兼容适配需确认 5.10 内核下驱动可正常编译：</p>
+<ul>
+<li><code>sunxi_blkpstore.o</code> 正常生成（<code>bsp/drivers/pstore/Makefile</code>：<code>obj-$(CONFIG_AW_PSTORE_BLK) += sunxi_blkpstore.o</code>）。</li>
+<li><code>sunxi-mmc-pstore-panic.o</code> 正常生成（<code>bsp/drivers/mmc/Makefile</code>：<code>obj-$(CONFIG_AW_MMC_PSTORE_PANIC) += sunxi-mmc-pstore-panic.o</code>）。</li>
+<li>头文件无 <code>pstore_device_info</code> 重定义冲突。</li>
+</ul>
+<h3 id="触发-panic（测试用）"><a href="#触发-panic（测试用）" class="headerlink" title="触发 panic（测试用）"></a>触发 panic（测试用）</h3><p>可手动触发一次 panic 验证落盘链路（如通过 sysrq）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">echo</span> c &gt; /proc/sysrq-trigger</span><br></pre></td></tr></table></figure>
+
+<h3 id="读取-panic-日志"><a href="#读取-panic-日志" class="headerlink" title="读取 panic 日志"></a>读取 panic 日志</h3><p>系统重启后：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 确认 pstore 已挂载</span></span><br><span class="line">mount | grep pstore</span><br><span class="line"></span><br><span class="line"><span class="comment"># 查看落盘的日志（dmesg/console/pmsg）</span></span><br><span class="line"><span class="built_in">ls</span> -l /sys/fs/pstore/</span><br><span class="line"><span class="built_in">cat</span> /sys/fs/pstore/dmesg-sunxi_blkpstore-0     <span class="comment"># panic 时的内核日志</span></span><br><span class="line"><span class="built_in">cat</span> /sys/fs/pstore/console-sunxi_blkpstore-0   <span class="comment"># 完整 console 记录</span></span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>读取完成后，删除 <code>/sys/fs/pstore/</code> 下的文件即可清除该次记录，避免下次重复读取。</p>
+</blockquote>
+<h2 id="高级功能配置"><a href="#高级功能配置" class="headerlink" title="高级功能配置"></a>高级功能配置</h2><h3 id="分区的空间分布"><a href="#分区的空间分布" class="headerlink" title="分区的空间分布"></a>分区的空间分布</h3><p>默认情况下，pstore&#x2F;blk 的每一份记录为 64K。意味着如果分区大小为 256K，则一共能同时存在 4 份记录。假设只使能 kmsg 和 pmsg 的记录，此时分区的划分情况大致如下表：</p>
+<table>
+<thead>
+<tr>
+<th>0 ‑ 64K</th>
+<th>64k ‑ 128K</th>
+<th>128K ‑ 192K</th>
+<th>192K ‑ 256 K</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>pmsg</td>
+<td>dmesg.0</td>
+<td>dmesg.1</td>
+<td>dmesg.2</td>
+</tr>
+</tbody></table>
+<p>显而易见，在划分了 pmsg 的空间后，剩余的空间全部分配给 dmesg。</p>
+<h3 id="更多的内核参数配置"><a href="#更多的内核参数配置" class="headerlink" title="更多的内核参数配置"></a>更多的内核参数配置</h3><p>内核模块通过 cmdline 中传递模块参数，可设置高级功能。日志永久转存模块支持以下模块参数。推荐使用默认配置：</p>
+<table>
+<thead>
+<tr>
+<th>参数名</th>
+<th><font style="color:rgb(0,0,0);">功能</font></th>
+<th><font style="color:rgb(0,0,0);">示例</font></th>
+<th><font style="color:rgb(0,0,0);">默认值</font></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>sunxi_blkpstore.blkdev</td>
+<td>供 blkoops 使用的分区</td>
+<td>pstore_blk.blkdev&#x3D;259:5</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td>sunxi_blkpstore.console_size</td>
+<td><font style="color:rgb(0,0,0);">console 记录大小</font></td>
+<td>sunxi_blkpstore.console_size&#x3D;64</td>
+<td>64KB</td>
+</tr>
+<tr>
+<td>sunxi_blkpstore.kmsg_size</td>
+<td><font style="color:rgb(0,0,0);">dmesg 记录大小</font></td>
+<td>sunxi_blkpstore.kmsg_size&#x3D;64</td>
+<td>64KB</td>
+</tr>
+<tr>
+<td>sunxi_blkpstore.pmsg_size</td>
+<td><font style="color:rgb(0,0,0);">pmsg 记录大小</font></td>
+<td>sunxi_blkpstore.pmsg_size&#x3D;64</td>
+<td>64KB</td>
+</tr>
+<tr>
+<td>sunxi_blkpstore.ftrace_size</td>
+<td><font style="color:rgb(0,0,0);">ftrace 记录大小</font></td>
+<td>sunxi_blkpstore.ftrace_size&#x3D;64</td>
+<td>64KB</td>
+</tr>
+<tr>
+<td>sunxi_blkpstore.max_reason</td>
+<td>开启转储的等级，与 kmsg 搭配</td>
+<td>sunxi_blkpstore.max_reason&#x3D;2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>pstore.update_ms</td>
+<td><font style="color:rgb(0,0,0);">定时刷新日志信息</font></td>
+<td>pstore.update_ms&#x3D;1000</td>
+<td>-1</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>注意，前缀“sunxi_blkpstore.”是全志自己的 pstore 模块；前缀“pstore.”是内核原生的框架。 </p>
+</blockquote>
+<h3 id="整体架构：三层"><a href="#整体架构：三层" class="headerlink" title="整体架构：三层"></a>整体架构：三层</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">  前端(frontend)              中间层              后端(backend)</span><br><span class="line"> ────────────────         ────────────         ────────────────</span><br><span class="line"> kmsg   ─┐                                  ┌─ ramoops (RAM)</span><br><span class="line"> pmsg   ─┼──→  pstore 核心 ─→  pstore_zone ─┼─ pstore/blk (块设备) ← sunxi_blkpstore.c</span><br><span class="line">console ─┤     (fs/pstore/)  (zone.c)       ├─ mtd</span><br><span class="line"> ftrace ─┘                                  └─ ERST(ACPI) ...</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><strong>前端</strong>：决定“采集什么数据”。即本文讲解的 kmsg&#x2F;pmsg&#x2F;console&#x2F;ftrace。</li>
+<li><strong>后端</strong>：决定“物理写到哪”。本工程为块设备后端 <code>sunxi_blkpstore.c</code>（详见 pstore-blk-panic-log.md）。</li>
+<li><strong>zone 层</strong>（fs&#x2F;pstore&#x2F;zone.c）：把后端给的 <code>total_size</code> 整块空间，切成多个独立小区域（zone），<strong>每个前端各占一个 zone</strong>，互不干扰。</li>
+</ul>
+<p>因此在 <code>sunxi_blkpstore.c</code> 里会看到 4 个独立的 size 参数：<code>kmsg_size / pmsg_size / console_size / ftrace_size</code>。给某个前端分配 &gt;0 的空间，它才会被启用。</p>
+<h3 id="pstore-前端详解"><a href="#pstore-前端详解" class="headerlink" title="pstore 前端详解"></a>pstore 前端详解</h3><h4 id="kmsg（内核日志快照，最常用）"><a href="#kmsg（内核日志快照，最常用）" class="headerlink" title="kmsg（内核日志快照，最常用）"></a>kmsg（内核日志快照，最常用）</h4><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据来源</td>
+<td>内核 printk 环形缓冲区</td>
+</tr>
+<tr>
+<td>触发方式</td>
+<td><strong>事件触发</strong>——仅在 panic &#x2F; oops 等 <code>kmsg_dump</code> 事件发生时抓取</td>
+</tr>
+<tr>
+<td>存储形态</td>
+<td>每次崩溃存一条独立记录（带时间戳&#x2F;计数）</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>崩溃后看“死前最后那一刻的完整内核日志”，定位 panic 根因</td>
+</tr>
+<tr>
+<td>配置项</td>
+<td><code>kmsg_size</code> + <code>max_reason</code>（默认 2 &#x3D; 仅 Oops 与 Panic；调大可含 Emergency 等）</td>
+</tr>
+<tr>
+<td>读回文件</td>
+<td><code>/sys/fs/pstore/dmesg-pstore-zone-*</code></td>
+</tr>
+</tbody></table>
+<h4 id="console（控制台持续记录）"><a href="#console（控制台持续记录）" class="headerlink" title="console（控制台持续记录）"></a>console（控制台持续记录）</h4><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据来源</td>
+<td>所有发往控制台的 printk（受 <code>console_loglevel</code> 控制）</td>
+</tr>
+<tr>
+<td>触发方式</td>
+<td><strong>持续实时</strong>写入一个环形缓冲区，一直在记，非事件触发</td>
+</tr>
+<tr>
+<td>存储形态</td>
+<td>不断滚动覆盖的流水，无“一条记录”概念</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>即使未崩溃也想看机器启动后控制台一路打了什么；或 kmsg 没抓全时兜底</td>
+</tr>
+<tr>
+<td>配置项</td>
+<td><code>console_size</code> + <code>CONFIG_PSTORE_CONSOLE</code></td>
+</tr>
+<tr>
+<td>读回文件</td>
+<td><code>/sys/fs/pstore/console-pstore-zone-*</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>kmsg vs console（最易混的一对，一句话区分）：</strong><br><strong>kmsg &#x3D; 出事那一刻的全量快照（按事件，每次一份）；console &#x3D; 一直在录的实时流水（环形覆盖，不分份）。</strong></p>
+</blockquote>
+<h4 id="pmsg（用户空间写）"><a href="#pmsg（用户空间写）" class="headerlink" title="pmsg（用户空间写）"></a>pmsg（用户空间写）</h4><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据来源</td>
+<td>与内核日志<strong>完全无关</strong>；暴露字符设备 <code>/dev/pmsg0</code>，由用户空间 <code>write()</code></td>
+</tr>
+<tr>
+<td>触发方式</td>
+<td>用户空间主动写</td>
+</tr>
+<tr>
+<td>存储形态</td>
+<td>环形缓冲区</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>让应用层把“为何重启&#x2F;关机”等信息留给下一次启动。<strong>Android 用得最多</strong>（bootstat&#x2F;recovery 记录重启原因、看门狗触发等）</td>
+</tr>
+<tr>
+<td>配置项</td>
+<td><code>pmsg_size</code> + <code>CONFIG_PSTORE_PMSG</code></td>
+</tr>
+<tr>
+<td>读回文件</td>
+<td><code>/sys/fs/pstore/pmsg-pstore-zone-*</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>pmsg 与 kmsg&#x2F;console 的本质区别</strong>：后两者是“内核自己产生的日志”，pmsg 是“应用层主动塞进来的字符串”，内核只做搬运工。</p>
+</blockquote>
+<h4 id="ftrace（函数跟踪）"><a href="#ftrace（函数跟踪）" class="headerlink" title="ftrace（函数跟踪）"></a>ftrace（函数跟踪）</h4><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据来源</td>
+<td>函数调用跟踪（依赖 <code>FUNCTION_TRACER</code>）</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>定位“崩溃前最后调用了哪些函数”。嵌入式上使用较少，多数可不启用</td>
+</tr>
+<tr>
+<td>配置项</td>
+<td><code>ftrace_size</code> + <code>CONFIG_PSTORE_FTRACE</code></td>
+</tr>
+</tbody></table>
+<h4 id="总对比表"><a href="#总对比表" class="headerlink" title="总对比表"></a>总对比表</h4><table>
+<thead>
+<tr>
+<th>前端</th>
+<th>数据来源</th>
+<th>触发方式</th>
+<th>存储形态</th>
+<th>典型用途</th>
+<th>启用开关</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>kmsg</strong></td>
+<td>内核 printk 缓冲区</td>
+<td>事件（panic&#x2F;oops）</td>
+<td>每次一份快照</td>
+<td>抓崩溃现场</td>
+<td><code>kmsg_size</code> + <code>max_reason</code></td>
+</tr>
+<tr>
+<td><strong>console</strong></td>
+<td>控制台 printk</td>
+<td>持续实时</td>
+<td>环形流水</td>
+<td>看全程控制台</td>
+<td><code>console_size</code> + <code>PSTORE_CONSOLE</code></td>
+</tr>
+<tr>
+<td><strong>pmsg</strong></td>
+<td>用户空间 <code>/dev/pmsg0</code></td>
+<td>用户主动写</td>
+<td>环形缓冲</td>
+<td>应用留重启原因</td>
+<td><code>pmsg_size</code> + <code>PSTORE_PMSG</code></td>
+</tr>
+<tr>
+<td><strong>ftrace</strong></td>
+<td>函数追踪器</td>
+<td>持续</td>
+<td>环形缓冲</td>
+<td>调最后调用栈</td>
+<td><code>ftrace_size</code> + <code>PSTORE_FTRACE</code></td>
+</tr>
+</tbody></table>
+<h3 id="读回方式"><a href="#读回方式" class="headerlink" title="读回方式"></a>读回方式</h3><p>重启后挂载 pstore 文件系统即可看到上一次的记录：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">mount -t pstore none /sys/fs/pstore</span><br><span class="line">ls /sys/fs/pstore/</span><br><span class="line"><span class="meta prompt_"># </span><span class="language-bash">dmesg-pstore-zone-*    ← kmsg</span></span><br><span class="line"><span class="meta prompt_"># </span><span class="language-bash">console-pstore-zone-*  ← console</span></span><br><span class="line"><span class="meta prompt_"># </span><span class="language-bash">pmsg-pstore-zone-*     ← pmsg</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="注意事项"><a href="#注意事项" class="headerlink" title="注意事项"></a>注意事项</h2><ol>
+<li><strong>分区顺序敏感性</strong>：<code>blkoops_blkdev=259:5</code> 与 <code>sys_partition.fex</code> 中分区顺序强相关。若调整分区表（增删分区、调整 pstore 位置），必须同步更新该设备号，否则 pstore 会写入错误分区。</li>
+<li>**勿在 5.10 下 include **<code>&lt;linux/pstore_blk.h&gt;</code>：见 5.1.1，会与自定义 <code>pstore_device_info</code> 冲突。</li>
+<li><strong>兼容宏的运行等价性</strong>：5.1.2 的宏封装在不同内核版本下取值等价，不影响分区扇区计算结果。</li>
+<li><strong>容量规划</strong>：若需增大 kmsg&#x2F;console&#x2F;pmsg 容量，需同时调整 Kconfig 中的 <code>*_SIZE</code> 与 <code>sys_partition.fex</code> 的分区 <code>size</code>，保证分区 ≥ 各区段总和。</li>
+<li><strong>NAND 配置未同步</strong>：本次仅修改了 eMMC&#x2F;SD 配置，本文档并不适用于 Nand 配置。</li>
+</ol>
+<h2 id="附录：相关源码索引"><a href="#附录：相关源码索引" class="headerlink" title="附录：相关源码索引"></a>附录：相关源码索引</h2><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>bsp/drivers/pstore/sunxi_blkpstore.c</code></td>
+<td>AW pstore 块设备后端主逻辑（本次兼容适配）</td>
+</tr>
+<tr>
+<td><code>bsp/include/linux/sunxi_blkpstore.h</code></td>
+<td>公共头文件（本次结构体兼容适配）</td>
+</tr>
+<tr>
+<td><code>bsp/drivers/pstore/Kconfig</code></td>
+<td><code>AW_PSTORE_BLK</code> 及各区段大小配置定义</td>
+</tr>
+<tr>
+<td><code>bsp/drivers/mmc/sunxi-mmc-pstore-panic.c</code></td>
+<td>MMC host panic 写支持驱动</td>
+</tr>
+<tr>
+<td><code>bsp/drivers/mmc/Kconfig</code></td>
+<td><code>AW_MMC_PSTORE_PANIC</code> 配置定义</td>
+</tr>
+</tbody></table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/eMMC/" rel="tag"># eMMC</a>
+              <a href="/tags/pstore/" rel="tag"># pstore</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/08/04/BUG/T153%20%E8%A7%A3%E5%86%B3%E4%B8%B2%E5%8F%A3%E5%8F%91%E9%80%81256%E5%AD%97%E8%8A%82%E6%95%B0%E6%8D%AE%E6%96%AD%E7%BB%AD/" rel="prev" title="T153 - 解决串口发送256字节数据断续">
+                  <i class="fa fa-angle-left"></i> T153 - 解决串口发送256字节数据断续
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/" rel="next" title="T153 - Panic后日志转储（NandFlash版本）">
+                  T153 - Panic后日志转储（NandFlash版本） <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

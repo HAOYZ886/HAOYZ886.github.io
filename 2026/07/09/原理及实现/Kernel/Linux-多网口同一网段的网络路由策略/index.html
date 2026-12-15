@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="问题点如果开发板有 2 个及以上的网口，就需要关注一个问题：  如果开发板的两个网口使能，而且处于同一个网段，其中一个网口未接上，另一个网口是否能正常通信？">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="Linux - 多网口同一网段的网络路由策略">
+<meta property="og:url" content="http://example.com/2026/07/09/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="问题点如果开发板有 2 个及以上的网口，就需要关注一个问题：  如果开发板的两个网口使能，而且处于同一个网段，其中一个网口未接上，另一个网口是否能正常通信？">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/1783582338863-079a51be-e8e7-4669-ab61-5b05560cfafd.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/1783582662367-3f631b49-bdfb-4fa2-a724-c73ce6f84d49.png">
+<meta property="article:published_time" content="2026-07-08T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:14:36.155Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="Network">
+<meta property="article:tag" content="Route">
+<meta property="article:tag" content="T153">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/1783582338863-079a51be-e8e7-4669-ab61-5b05560cfafd.png">
+
+
+<link rel="canonical" href="http://example.com/2026/07/09/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/07/09/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/","path":"2026/07/09/原理及实现/Kernel/Linux-多网口同一网段的网络路由策略/","title":"Linux - 多网口同一网段的网络路由策略"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Linux - 多网口同一网段的网络路由策略 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%97%AE%E9%A2%98%E7%82%B9"><span class="nav-number">1.</span> <span class="nav-text">问题点</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%97%AE%E9%A2%98%E6%8E%92%E6%9F%A5"><span class="nav-number">2.</span> <span class="nav-text">问题排查</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E8%A7%A3%E5%86%B3%E5%8A%9E%E6%B3%95"><span class="nav-number">3.</span> <span class="nav-text">解决办法</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%AF%8F%E4%B8%AA%E7%BD%91%E5%8F%A3%E5%90%84%E8%87%AA%E7%BB%B4%E6%8A%A4%E4%B8%80%E4%B8%AA%E8%B7%AF%E7%94%B1%E8%A1%A8"><span class="nav-number">3.1.</span> <span class="nav-text">每个网口各自维护一个路由表</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%A4%9A%E7%BD%91%E5%8F%A3%E6%A1%A5%E6%8E%A5%EF%BC%8C%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AAIP"><span class="nav-number">3.2.</span> <span class="nav-text">多网口桥接，共用一个IP</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/07/09/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E5%A4%9A%E7%BD%91%E5%8F%A3%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E8%B7%AF%E7%94%B1%E7%AD%96%E7%95%A5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Linux - 多网口同一网段的网络路由策略 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Linux - 多网口同一网段的网络路由策略
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-07-09 00:00:00" itemprop="dateCreated datePublished" datetime="2026-07-09T00:00:00+08:00">2026-07-09</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:14:36" itemprop="dateModified" datetime="2026-12-14T21:14:36+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>2.5k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>9 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="问题点"><a href="#问题点" class="headerlink" title="问题点"></a>问题点</h1><p>如果开发板有 2 个及以上的网口，就需要关注一个问题：</p>
+<ul>
+<li>如果开发板的两个网口使能，而且处于同一个网段，其中一个网口未接上，另一个网口是否能正常通信？</li>
+</ul>
+<span id="more"></span>
+
+<hr>
+<p>假如它有 3 个网口。使用以下命令，把这 3 个网口配上静态地址，且在同一个局域网网段内：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">ifconfig eth0 192.168.1.226</span><br><span class="line">ifconfig eth1 192.168.1.227</span><br><span class="line">ifconfig eth2 192.168.1.228</span><br></pre></td></tr></table></figure>
+
+<p>3 个网口同时接上网线，指定网口进行 PING 操作，另一端的 Client 也对开发板的 3 个网口进行 PING 操作，发现双方能正常通信。</p>
+<p>开发板：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ping 192.168.1.56 -I eth0</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.226 eth0: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.692 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.312 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 2ms</span><br><span class="line">rtt min/avg/max/mdev = 0.312/0.502/0.692/0.190 ms</span><br><span class="line">root@T153:~# ping 192.168.1.56 -I eth1</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.227 eth1: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.706 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.339 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 66ms</span><br><span class="line">rtt min/avg/max/mdev = 0.339/0.522/0.706/0.183 ms</span><br><span class="line">root@T153:~# ping 192.168.1.56 -I eth2</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.228 eth2: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.701 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.390 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 6ms</span><br><span class="line">rtt min/avg/max/mdev = 0.390/0.545/0.701/0.155 ms</span><br><span class="line"></span><br></pre></td></tr></table></figure>
+
+<p>Client ：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><span class="line">C:\Users\Administrator&gt;ping 192.168.1.226</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.226 具有 32 字节的数据:</span><br><span class="line">来自 192.168.1.226 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line">来自 192.168.1.226 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line"></span><br><span class="line">192.168.1.226 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 2，丢失 = 0 (0% 丢失)，</span><br><span class="line">往返行程的估计时间(以毫秒为单位):</span><br><span class="line">    最短 = 0ms，最长 = 0ms，平均 = 0ms</span><br><span class="line">Control-C</span><br><span class="line">^C</span><br><span class="line">C:\Users\Administrator&gt;ping 192.168.1.227</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.227 具有 32 字节的数据:</span><br><span class="line">来自 192.168.1.227 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line">来自 192.168.1.227 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line"></span><br><span class="line">192.168.1.227 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 2，丢失 = 0 (0% 丢失)，</span><br><span class="line">往返行程的估计时间(以毫秒为单位):</span><br><span class="line">    最短 = 0ms，最长 = 0ms，平均 = 0ms</span><br><span class="line">Control-C</span><br><span class="line">^C</span><br><span class="line">C:\Users\Administrator&gt;ping 192.168.1.228</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.228 具有 32 字节的数据:</span><br><span class="line">来自 192.168.1.228 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line">来自 192.168.1.228 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line"></span><br><span class="line">192.168.1.228 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 2，丢失 = 0 (0% 丢失)，</span><br><span class="line">往返行程的估计时间(以毫秒为单位):</span><br><span class="line">    最短 = 0ms，最长 = 0ms，平均 = 0ms</span><br><span class="line">Control-C</span><br></pre></td></tr></table></figure>
+
+<hr>
+<p>如果三个网口使能，而且处于同一个网段，但仅有一个网口接上网线会怎么样？</p>
+<p>仅连接 eth0 ，双方都能正常通信。</p>
+<p>开发板：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ping 192.168.1.56 -I eth0</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.226 eth0: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.359 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.323 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 6ms</span><br><span class="line">rtt min/avg/max/mdev = 0.323/0.341/0.359/0.018 ms</span><br></pre></td></tr></table></figure>
+
+<p>Client：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">C:\Users\Administrator&gt;ping 192.168.1.226</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.226 具有 32 字节的数据:</span><br><span class="line">来自 192.168.1.226 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line">来自 192.168.1.226 的回复: 字节=32 时间&lt;1ms TTL=64</span><br><span class="line"></span><br><span class="line">192.168.1.226 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 2，丢失 = 0 (0% 丢失)，</span><br><span class="line">往返行程的估计时间(以毫秒为单位):</span><br><span class="line">    最短 = 0ms，最长 = 0ms，平均 = 0ms</span><br><span class="line">Control-C</span><br></pre></td></tr></table></figure>
+
+
+
+<p>仅连接 eth1 ，开发板能 PING 通 Client ，但 Client 端无法 PING 通开发板。</p>
+<p>开发板：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ping 192.168.1.56 -I eth1</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.227 eth1: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.700 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.332 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 36ms</span><br><span class="line">rtt min/avg/max/mdev = 0.332/0.516/0.700/0.184 ms</span><br></pre></td></tr></table></figure>
+
+<p>Client：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">C:\Users\Administrator&gt;ping 192.168.1.227</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.227 具有 32 字节的数据:</span><br><span class="line">请求超时。</span><br><span class="line">请求超时。</span><br><span class="line"></span><br><span class="line">192.168.1.227 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 0，丢失 = 2 (100% 丢失)，</span><br><span class="line">Control-C</span><br></pre></td></tr></table></figure>
+
+
+
+<p>仅连接 eth2 ，出现的问题与“仅连接 eth1”一样。</p>
+<p>开发板：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ping 192.168.1.56 -I eth2</span><br><span class="line">PING 192.168.1.56 (192.168.1.56) from 192.168.1.228 eth2: 56(84) bytes of data.</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=1 ttl=128 <span class="keyword">time</span>=0.770 ms</span><br><span class="line">64 bytes from 192.168.1.56: icmp_seq=2 ttl=128 <span class="keyword">time</span>=0.399 ms</span><br><span class="line"></span><br><span class="line">--- 192.168.1.56 ping statistics ---</span><br><span class="line">2 packets transmitted, 2 received, 0% packet loss, <span class="keyword">time</span> 36ms</span><br><span class="line">rtt min/avg/max/mdev = 0.399/0.584/0.770/0.185 ms</span><br></pre></td></tr></table></figure>
+
+<p>Client：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">C:\Users\Administrator&gt;ping 192.168.1.228</span><br><span class="line"></span><br><span class="line">正在 Ping 192.168.1.228 具有 32 字节的数据:</span><br><span class="line">请求超时。</span><br><span class="line">请求超时。</span><br><span class="line"></span><br><span class="line">192.168.1.228 的 Ping 统计信息:</span><br><span class="line">    数据包: 已发送 = 2，已接收 = 0，丢失 = 2 (100% 丢失)，</span><br><span class="line">Control-C</span><br></pre></td></tr></table></figure>
+
+<hr>
+<p>所以得出一个问题：</p>
+<ul>
+<li>如果开发板的两个及以上的网口使能，且处于同一个网段，除了 eth0 之外的网口接上网线，发现开发板能与 Client 通信，但是 Client 无法与它通信。</li>
+</ul>
+<h1 id="问题排查"><a href="#问题排查" class="headerlink" title="问题排查"></a>问题排查</h1><p>确认问题后，接下来是排查问题。</p>
+<p>在 eth1 测试排查，双方打开抓包工具。Client 端 PING 开发板的 eth1 。</p>
+<p>Client 端：</p>
+<!-- 这是一张图片，ocr 内容为： -->
+<div align="center"><img src="/images/原理及实现/Kernel/多网口同一网段的网络路由策略/1783582338863-079a51be-e8e7-4669-ab61-5b05560cfafd.png"></div>
+
+<p>开发板：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# tcpdump -i eth1 -n icmp</span><br><span class="line">[ 1852.149734] device eth1 entered promiscuous mode</span><br><span class="line">tcpdump: verbose output suppressed, use -v[v]... <span class="keyword">for</span> full protocol decode</span><br><span class="line">listening on eth1, link-type EN10MB (Ethernet), snapshot length 262144 bytes</span><br><span class="line">08:31:03.647870 IP 192.168.1.56 &gt; 192.168.1.227: ICMP <span class="built_in">echo</span> request, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1317, length 40</span><br><span class="line">08:31:08.428562 IP 192.168.1.56 &gt; 192.168.1.227: ICMP <span class="built_in">echo</span> request, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1318, length 40</span><br></pre></td></tr></table></figure>
+
+<p>发现开发板接收到来自 192.168.1.56 的请求包，但开发板并没有通过 eth1 发送回应包。</p>
+<p>接着让 Client 端继续发送 ICMP 请求包，给开发板 eth0 接上网线，在 eth0 抓包。</p>
+<p>发现是 eth0 代 eth1 发送的 ICMP 回应包：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# tcpdump -i eth0 -n icmp</span><br><span class="line">[ 2089.514253] device eth0 entered promiscuous mode</span><br><span class="line">tcpdump: verbose output suppressed, use -v[v]... <span class="keyword">for</span> full protocol decode</span><br><span class="line">listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes</span><br><span class="line">[ 2110.550853] dwmac-sunxi 4500000.ethernet eth0: Link is Up - 100Mbps/Full - flow control rx/tx</span><br><span class="line">08:35:11.030401 IP 192.168.1.227 &gt; 192.168.1.56: ICMP <span class="built_in">echo</span> reply, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1324, length 40</span><br><span class="line">08:35:11.032890 IP 192.168.1.56 &gt; 192.168.1.227: ICMP <span class="built_in">echo</span> request, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1325, length 40</span><br><span class="line">08:35:11.032940 IP 192.168.1.227 &gt; 192.168.1.56: ICMP <span class="built_in">echo</span> reply, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1325, length 40</span><br><span class="line">08:35:12.035268 IP 192.168.1.56 &gt; 192.168.1.227: ICMP <span class="built_in">echo</span> request, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1326, length 40</span><br><span class="line">08:35:12.035326 IP 192.168.1.227 &gt; 192.168.1.56: ICMP <span class="built_in">echo</span> reply, <span class="built_in">id</span> 1, <span class="built_in">seq</span> 1326, length 40</span><br></pre></td></tr></table></figure>
+
+<p>此时 Client 端也能正常 PING 通：</p>
+<!-- 这是一张图片，ocr 内容为： -->
+<div align="center"><img src="/images/原理及实现/Kernel/多网口同一网段的网络路由策略/1783582662367-3f631b49-bdfb-4fa2-a724-c73ce6f84d49.png"></div>
+
+<hr>
+<p>在开发板输入以下命令：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ip route get 192.168.1.56</span><br></pre></td></tr></table></figure>
+
+<p>结果如下：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ip route get 192.168.1.56</span><br><span class="line">192.168.1.56 dev eth0 src 192.168.1.226 uid 0</span><br><span class="line">    cache</span><br></pre></td></tr></table></figure>
+
+<p>意思就是回应包默认由 eth0 发送。这是一个经典的 同网段多网卡”非对称路由（asymmetric routing）” 问题。</p>
+<h1 id="解决办法"><a href="#解决办法" class="headerlink" title="解决办法"></a>解决办法</h1><p>如果把 eth0 关闭，开发板 eth1 接上网线，能和 Client 端相互通信。如果把 eth0 和 eth2 关闭，开发板 eth2 接上网线，能和 Client 端相互通信。具体执行 <code>ip route get 192.168.1.56</code>检查。</p>
+<p>以下是保持所有网口开启，且能在同一网段正常相互通信的方法。</p>
+<h2 id="每个网口各自维护一个路由表"><a href="#每个网口各自维护一个路由表" class="headerlink" title="每个网口各自维护一个路由表"></a>每个网口各自维护一个路由表</h2><p>支持该功能，需要在内核开启配置 <code>CONFIG_IP_MULTIPLE_TABLES=y</code>。给每个网口创建独立路由表，让”从哪个口进就从哪个口回”。</p>
+<p>在 &#x2F;etc&#x2F;network&#x2F;interfaces 添加以下配置：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line">auto eth0</span><br><span class="line">iface eth0 inet static</span><br><span class="line">        address 192.168.1.226</span><br><span class="line">        netmask 255.255.255.0</span><br><span class="line">        post-up ip route add 192.168.1.0/24 dev eth0 proto kernel scope <span class="built_in">link</span> src 192.168.1.226 table 100</span><br><span class="line">        post-up ip rule  add from 192.168.1.226 lookup 100 priority 100</span><br><span class="line">        post-up <span class="built_in">echo</span> <span class="string">&quot;nameserver 192.168.1.2&quot;</span> &gt; /etc/resolv.conf</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_ignore=1</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_announce=2</span><br><span class="line"></span><br><span class="line">auto eth1</span><br><span class="line">iface eth1 inet static</span><br><span class="line">        address 192.168.1.227</span><br><span class="line">        netmask 255.255.255.0</span><br><span class="line">        post-up ip route add 192.168.1.0/24 dev eth1 proto kernel scope <span class="built_in">link</span> src 192.168.1.227 table 200</span><br><span class="line">        post-up ip rule  add from 192.168.1.227 lookup 200 priority 200</span><br><span class="line">        post-up <span class="built_in">echo</span> <span class="string">&quot;nameserver 192.168.1.2&quot;</span> &gt; /etc/resolv.conf</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_ignore=1</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_announce=2</span><br><span class="line"></span><br><span class="line">auto eth2</span><br><span class="line">iface eth2 inet static</span><br><span class="line">        address 192.168.1.228</span><br><span class="line">        netmask 255.255.255.0</span><br><span class="line">        post-up ip route add 192.168.1.0/24 dev eth2 proto kernel scope <span class="built_in">link</span> src 192.168.1.228 table 300</span><br><span class="line">        post-up ip rule  add from 192.168.1.228 lookup 300 priority 300</span><br><span class="line">        post-up <span class="built_in">echo</span> <span class="string">&quot;nameserver 192.168.1.2&quot;</span> &gt; /etc/resolv.conf</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_ignore=1</span><br><span class="line">        post-up sysctl -w net.ipv4.conf.all.arp_announce=2</span><br></pre></td></tr></table></figure>
+
+<p>原理：client ping <code>.234</code> 时，板子回包 src&#x3D;<code>192.168.1.234</code>，命中 <code>from .234</code> 规则 → 查 table 200 → 从 eth1 出。</p>
+<p>另外，防止以后若发现”有时通有时不通 &#x2F; ARP 抖动”，再加上，防止 eth0 替 eth1 的 IP 应答 ARP，添加 <code>arp_ignore</code>和<code>arp_announce</code>配置。</p>
+<h2 id="多网口桥接，共用一个IP"><a href="#多网口桥接，共用一个IP" class="headerlink" title="多网口桥接，共用一个IP"></a>多网口桥接，共用一个IP</h2><p>桥接（bridge）是把 eth0&#x2F;eth1&#x2F;eth2 在二层合成一个交换口，只给 br0 配一个 IP。这样从内核看就只有”一个网卡在一个网段”，主路由表里到 <code>192.168.1.0/24</code> 只有一条路由（经 br0），插任意一个口都能用。</p>
+<p>在此之前，需要确保内核的配置已开启<code>CONFIG_BRIDGE=y</code>，而且应用端由 <code>ip</code>工具使用。</p>
+<p>在 &#x2F;etc&#x2F;network&#x2F;interfaces 添加以下配置：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">auto br0</span><br><span class="line">iface br0 inet static</span><br><span class="line">	address 192.168.1.226</span><br><span class="line">	netmask 255.255.255.0</span><br><span class="line">	gateway 192.168.1.2</span><br><span class="line">	pre-up ip <span class="built_in">link</span> add name br0 <span class="built_in">type</span> bridge</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth0 master br0</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth1 master br0</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth2 master br0</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth0 up</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth1 up</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> eth2 up</span><br><span class="line">	post-up <span class="built_in">echo</span> <span class="string">&quot;nameserver 192.168.1.2&quot;</span> &gt; /etc/resolv.conf</span><br><span class="line">	pre-up ip <span class="built_in">link</span> <span class="built_in">set</span> br0 <span class="built_in">type</span> bridge stp_state 1</span><br><span class="line">	post-down ip <span class="built_in">link</span> del br0 <span class="built_in">type</span> bridge</span><br></pre></td></tr></table></figure>
+
+<p>重启后使用以下命令验证。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ip -br <span class="built_in">link</span></span><br><span class="line">lo               UNKNOWN        00:00:00:00:00:00 &lt;LOOPBACK,UP,LOWER_UP&gt;</span><br><span class="line">eth0             UP             02:00:fa:1f:a8:eb &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt;</span><br><span class="line">eth1             UP             12:00:fa:1f:a8:eb &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt;</span><br><span class="line">eth2             UP             22:00:fa:1f:a8:eb &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt;</span><br><span class="line">can0             DOWN           &lt;NOARP,ECHO&gt;</span><br><span class="line">can1             DOWN           &lt;NOARP,ECHO&gt;</span><br><span class="line">sit0@NONE        DOWN           0.0.0.0 &lt;NOARP&gt;</span><br><span class="line">ip6tnl0@NONE     DOWN           :: &lt;NOARP&gt;</span><br><span class="line">br0              DOWN           02:00:fa:1f:a8:eb &lt;NO-CARRIER,BROADCAST,MULTICAST,UP&gt;</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ip <span class="built_in">link</span> show master br0</span><br><span class="line">2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc mq master br0 state UP mode DEFAULT group default qlen 1000</span><br><span class="line">    <span class="built_in">link</span>/ether 02:00:fa:1f:a8:eb brd ff:ff:ff:ff:ff:ff</span><br><span class="line">3: eth1: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc mq master br0 state UP mode DEFAULT group default qlen 1000</span><br><span class="line">    <span class="built_in">link</span>/ether 12:00:fa:1f:a8:eb brd ff:ff:ff:ff:ff:ff</span><br><span class="line">4: eth2: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc mq master br0 state UP mode DEFAULT group default qlen 1000</span><br><span class="line">    <span class="built_in">link</span>/ether 22:00:fa:1f:a8:eb brd ff:ff:ff:ff:ff:ff</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">root@T153:~# ip route get 192.168.1.56</span><br><span class="line">192.168.1.56 dev br0 src 192.168.1.226 uid 0</span><br><span class="line">    cache</span><br></pre></td></tr></table></figure>
+
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/Network/" rel="tag"># Network</a>
+              <a href="/tags/Route/" rel="tag"># Route</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/06/27/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" rel="prev" title="深入解析 Linux Remoteproc 框架：AMP 架构下的远程核管理">
+                  <i class="fa fa-angle-left"></i> 深入解析 Linux Remoteproc 框架：AMP 架构下的远程核管理
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/08/04/BUG/T153%20%E8%A7%A3%E5%86%B3%E4%B8%B2%E5%8F%A3%E5%8F%91%E9%80%81256%E5%AD%97%E8%8A%82%E6%95%B0%E6%8D%AE%E6%96%AD%E7%BB%AD/" rel="next" title="T153 - 解决串口发送256字节数据断续">
+                  T153 - 解决串口发送256字节数据断续 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

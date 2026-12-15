@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="参考 Linux内核Kprobe入门 Linux内核Kretprobe入门 Linux内核Kprobe基本原理分析 Linux内核调试技术——kprobe使用与实现 Linux内核调试技术——kretprobe使用与实现">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="Linux 内核 kprobes 调试">
+<meta property="og:url" content="http://example.com/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="参考 Linux内核Kprobe入门 Linux内核Kretprobe入门 Linux内核Kprobe基本原理分析 Linux内核调试技术——kprobe使用与实现 Linux内核调试技术——kretprobe使用与实现">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/x86-kprobe.drawio.png">
+<meta property="og:image" content="http://example.com/images/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/arm64-kprobe.drawio.png">
+<meta property="article:published_time" content="2026-10-13T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-10-13T16:00:00.000Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="printk">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/x86-kprobe.drawio.png">
+
+
+<link rel="canonical" href="http://example.com/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/","path":"2026/10/14/Skill/debug/Linux内核kprobes调试/","title":"Linux 内核 kprobes 调试"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Linux 内核 kprobes 调试 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%8F%82%E8%80%83"><span class="nav-number">1.</span> <span class="nav-text">参考</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%A6%82%E5%BF%B5"><span class="nav-number">2.</span> <span class="nav-text">概念</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#kprobes%E6%8A%80%E6%9C%AF%E8%83%8C%E6%99%AF"><span class="nav-number">2.1.</span> <span class="nav-text">kprobes技术背景</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#kprobe-%E7%9A%84%E5%9F%BA%E6%9C%AC%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86"><span class="nav-number">3.</span> <span class="nav-text">kprobe 的基本实现原理</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%B3%A8%E5%86%8C%E6%8E%A2%E6%B5%8B%E7%82%B9%E6%B5%81%E7%A8%8B"><span class="nav-number">3.1.</span> <span class="nav-text">注册探测点流程</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%A7%A6%E5%8F%91%E6%8E%A2%E6%B5%8B%E7%82%B9%E6%B5%81%E7%A8%8B"><span class="nav-number">3.2.</span> <span class="nav-text">触发探测点流程</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#X86%E8%A7%A6%E5%8F%91%E6%8E%A2%E6%B5%8B%E7%82%B9%E6%B5%81%E7%A8%8B"><span class="nav-number">3.2.1.</span> <span class="nav-text">X86触发探测点流程</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ARM64%E8%A7%A6%E5%8F%91%E6%8E%A2%E6%B5%8B%E7%82%B9%E6%B5%81%E7%A8%8B"><span class="nav-number">3.2.2.</span> <span class="nav-text">ARM64触发探测点流程</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#kretprobe-%E7%9A%84%E5%9F%BA%E6%9C%AC%E5%AE%9E%E7%8E%B0%E5%8E%9F%E7%90%86"><span class="nav-number">4.</span> <span class="nav-text">kretprobe 的基本实现原理</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#kprobes-%E7%9A%84%E4%BD%BF%E7%94%A8"><span class="nav-number">5.</span> <span class="nav-text">kprobes 的使用</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#kprobe-%E5%92%8C-kretprobe-%E6%A8%A1%E5%9D%97%E7%BC%96%E5%86%99"><span class="nav-number">5.1.</span> <span class="nav-text">kprobe 和 kretprobe 模块编写</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9C%A8-Ftrace-%E4%BD%BF%E7%94%A8-Kprobe"><span class="nav-number">5.2.</span> <span class="nav-text">在 Ftrace 使用 Kprobe</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Linux 内核 kprobes 调试 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Linux 内核 kprobes 调试
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-14 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-14T00:00:00+08:00">2026-10-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Skill/" itemprop="url" rel="index"><span itemprop="name">Skill</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>4.7k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>17 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h1><ol>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485025&idx=1&sn=a04014c04d6d2963641dd8c08883477d&scene=21&poc_token=HK11z2qj01aFj8rOH64mHoyYfafiA_GCKJHx5xKm">Linux内核Kprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485075&idx=1&sn=31cc73b09eb684832cc743abaedcada2&scene=21&poc_token=HHt2z2qjjMMfC1ijymtx191cmLtRbZMp5QhaSAQo">Linux内核Kretprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485383&idx=1&sn=04a5c92022282e6b0631f28688526b31&scene=21&poc_token=HMN1z2qjUslX94kCTSvIlKYpwMaa1utFnZfwugFp">Linux内核Kprobe基本原理分析</a></li>
+<li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/52972315?spm=1001.2014.3001.5502">Linux内核调试技术——kprobe使用与实现</a></li>
+<li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/54782659?spm=1001.2014.3001.5502">Linux内核调试技术——kretprobe使用与实现</a></li>
+</ol>
+<span id="more"></span>
+
+<h1 id="概念"><a href="#概念" class="headerlink" title="概念"></a>概念</h1><p>开始之前先卖个关子，开发者在开发应用程序时，调试是最主要的过程之一，常见的调试手段有使用 printf() 打印 DEBUG 信息、使用 Strace 查看系统调用性能、使用 GDB 调试等等。在 Linux 内核，调试手段也是类似的，printk、Ftrace 和 KGDB 等等。其中 在 QEMU 使用 KGDB 很方便，因为它们的支持度很高。但如果在物理机使用 KGDB ，那么限制可能很多，比如：</p>
+<ol>
+<li>使用串口连接 GDB 服务端</li>
+<li>关闭内核的编译参数 -O2 优化</li>
+<li>需指定 DEBUG 调试信息格式</li>
+<li>关闭虚拟地址随机化</li>
+<li>关闭看门狗</li>
+</ol>
+<p>以上只是部分限制，也由此可知想在物理机使用 KGDB 也是一件较为困难的事。但是 Linux 内核有一个名为 kprobes 的功能，能让内核开发者们便于跟踪内核函数执行状态。可以在内核的绝大多数指定函数中动态的插入探测点，来收集所需的调试状态信息而基本不影响内核原有的执行流程。kprobes 技术目前提供了 3 种探测手段：kprobe、jprobe 和 kretprobe ，其中 jprobe 已被移除。</p>
+<h2 id="kprobes技术背景"><a href="#kprobes技术背景" class="headerlink" title="kprobes技术背景"></a>kprobes技术背景</h2><p>kprobes 其实和 GDB 的断点是类似的，GDB 在指定的地址，把汇编机械码替换为能触发 CPU 内部异常的指令，如 X86 的 int3 和 ARM64 的 brk 等等，kprobes 的动态插桩机制也是一样的。在 GDB 中打断点，无非是让开发者知道函数有无被调用、何时被调用、执行是否正确以及函数的入参和返回值是什么等等。而 kprobe 也能实现这样的需求，且不需要重新编译内核或模块，重新启动设备等等。</p>
+<p>内核开发者使用 kprobes ，需实现自己的回调函数，在内核或模块中动态地插入探测点。一般来说探测点是函数的头部，因为这是一个显式的地址。如果把探测点插入到函数内部的某一处，这比较麻烦，你需要知道 C 语言代码对应的汇编指令，和它对应的函数内偏移量。所以说能更快速上手和方便使用 kprobes ，一般是以函数为对象进行探测。但并不是所有的函数都能被探测，例如 kprobes 自身的相关实现函数，后文会有详细说明。当内核执行流程执行到指定的探测函数时，会调用该回调函数，用户即可收集所需的信息了，同时内核最后还会回到原本的正常执行流程。如果用户已经收集足够的信息，不再需要继续探测，则同样可以动态的移除探测点。因此 kprobes 技术具有对内核执行流程影响小和操作方便的优点。</p>
+<p>kprobe 是最基本的探测方式，是实现 kretprobe 的基础，它可以在任意的位置放置探测点，它提供了探测点的调用前、调用后和内存访问出错 3 种回调方式，分别是 pre_handler、post_handler 和 fault_handler，但 fault_handler 已于 2021 年 5 月 25日被 Peter Zijlstra 移除，笔者在内核 6.1 版本中发现该机制已移除。其中 pre_handler 函数将在被探测指令被执行前回调，post_handler 会在被探测指令执行完毕后回调。</p>
+<blockquote>
+<p>这里贴出移除 fault_handler 的原因，来自 Peter Zijlstra 的原话：<br>The reason for kprobe::fault_handler(), as given by their comment:</p>
+<ul>
+<li>We come here because instructions in the pre&#x2F;post</li>
+<li>handler caused the page_fault, this could happen</li>
+<li>if handler tries to access user space by</li>
+<li>copy_from_user(), get_user() etc. Let the</li>
+<li>user-specified handler try to fix it first.</li>
+</ul>
+<p>Is just plain bad. Those other handlers are ran from non-preemptible<br>context and had better use _nofault() functions. Also, there is no<br>upstream usage of this.</p>
+</blockquote>
+<p>kprobes 的技术原理并不仅仅包含存软件的实现方案，它也需要硬件架构提供支持。其中涉及硬件架构相关的是 CPU 的异常处理和单步调试技术，前者用于让程序的执行流程陷入到用户注册的回调函数中去，而后者则用于单步执行被探测点指令，因此并不是所有的架构均支持，目前 kprobes 技术已经支持多种架构，包括i386、x86_64、ppc64、ia64、sparc64、arm、ppc和mips（有些架构实现可能并不完全，具体可参考内核的Documentation&#x2F;kprobes.txt）。</p>
+<p>kprobes的特点与使用限制：</p>
+<ol>
+<li>kprobes 允许在同一个被被探测位置注册多个 kprobe ；</li>
+<li>一般情况下，可以探测内核中的任何函数，包括中断处理函数。不过在 kernel&#x2F;kprobes.c 和 arch&#x2F;*&#x2F;kernel&#x2F;kprobes.c 程序中用于实现 kprobes 自身的函数是不允许被探测的，另外还有 do_page_fault 、notifier_call_chain 和 KGDB 模块等等；</li>
+<li>如果以函数为对象插入探测点，kprobe 会在内核符号表检查该函数是否存在。内核开发者也可在 &#x2F;proc&#x2F;kallsyms 查找想要插入探测点的函数是否在符号表内；</li>
+<li>一个探测点的回调函数可能会修改被探测函数运行的上下文，例如通过修改内核的数据结构或者保存与 struct pt_regs 结构体中的触发探测之前寄存器信息。因此 kprobes 可以被用来安装 bug 修复代码或者注入故障测试代码；</li>
+<li>kprobes 会避免在处理探测点函数时再次调用另一个探测点的回调函数，例如在 printk() 函数上注册了探测点，则在它的回调函数中可能再次调用 printk 函数，此时将不再触发 printk 探测点的回调，仅仅是增加了 kprobe 结构体中 nmissed 字段的数值，即错过探测点的计数；</li>
+<li>在 kprobes 的注册和注销过程中不会使用 mutex 锁和动态的申请内存；</li>
+<li>kprobes 回调函数的运行期间是关闭内核抢占或关闭本地中断，具体要视 CPU 架构而定。如 ARM64 和 X86 是在关闭本地中断的情况下执行。因此不论在何种情况下，在回调函数中不要调用会放弃CPU的函数（如信号量、mutex锁等）；</li>
+<li>kretprobe 通过替换返回地址为预定义的 trampoline 的地址来实现，因此栈回溯和 gcc 内嵌函数 __builtin_return_address() 调用将返回 trampoline 的地址而不是真正的被探测函数的返回地址；</li>
+<li>如果一个函数的调用此处和返回次数不相等，则在类似这样的函数上注册 kretprobe 将可能不会达到预期的效果，例如 do_exit()函数会存在问题，而 do_execve() 函数和 do_fork() 函数不会；</li>
+<li>如果当在进入和退出一个函数时，CPU 运行在非当前任务所有的栈上，那么往该函数上注册 kretprobe 可能会导致不可预料的后果，因此，kprobes 不支持在 X86 架构下为 __switch_to() 函数注册 kretprobe ，将直接返回 -EINVAL 。</li>
+</ol>
+<h1 id="kprobe-的基本实现原理"><a href="#kprobe-的基本实现原理" class="headerlink" title="kprobe 的基本实现原理"></a>kprobe 的基本实现原理</h1><h2 id="注册探测点流程"><a href="#注册探测点流程" class="headerlink" title="注册探测点流程"></a>注册探测点流程</h2><p>以下是注册一个 kprobe 探测点的流程（Linux-7.2）：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">register_kprobe</span><br><span class="line">├─ _kprobe_addr (kprobes.c:1506)        # symbol+offset → 地址，判定 on_func_entry</span><br><span class="line">├─ warn_kprobe_rereg (kprobes.c:1583)   # 如果重复注册，则拒绝</span><br><span class="line">├─ check_kprobe_address_safe (kprobes.c:1618)  # 检查地址的合法性，地址不能在禁区和黑名单的范围内</span><br><span class="line">└─ __register_kprobe (kprobes.c:1671)   # 全程持 kprobe_mutex</span><br><span class="line">   ├─ get_kprobe(addr) 命中 → register_aggr_kprobe (kprobes.c:1364)</span><br><span class="line">   │    # 表示此前已有探测点在该地址注册</span><br><span class="line">   │    # 同址聚合：把列表头 pre_handler 换成 aggr_pre_handler (kprobes.c:1260)</span><br><span class="line">   │    # 命中时 RCU 遍历 p-&gt;list 逐个调用户 handler</span><br><span class="line">   |    # register_aggr_kprobe() 完成后，注册流程结束。</span><br><span class="line">   ├─ cpus_read_lock + text_mutex 下 prepare_kprobe → arch_prepare_kprobe</span><br><span class="line">   |    # 解析地址对应的指令，准备替换为 int3(X86) 或 brk(ARM64)</span><br><span class="line">   │    # x86: 复制指令进 XOL 槽/判定 boostable·emulate; arm64: 解码/备模拟</span><br><span class="line">   ├─ hlist_add_head_rcu 挂入 kprobe_table 哈希</span><br><span class="line">   ├─ arm_kprobe (kprobes.c:1234)</span><br><span class="line">   │    ├─ ftrace 型 → arm_kprobe_ftrace</span><br><span class="line">   │    └─ __arm_kprobe (kprobes.c:1039)   # optprobe 冲突先 unoptimize</span><br><span class="line">   │         └─ arch_arm_kprobe:</span><br><span class="line">   │            x86   core.c:784: text_poke 写 1 字节 0xCC + per-CPU sync + perf 通知</span><br><span class="line">   │            arm64 kprobes.c:148: aarch64_insn_patch_text 写 BRK64</span><br><span class="line">   └─ try_to_optimize_kprobe (kprobes.c:920)  # x86 optprobe jmp detour</span><br></pre></td></tr></table></figure>
+
+<h2 id="触发探测点流程"><a href="#触发探测点流程" class="headerlink" title="触发探测点流程"></a>触发探测点流程</h2><h3 id="X86触发探测点流程"><a href="#X86触发探测点流程" class="headerlink" title="X86触发探测点流程"></a>X86触发探测点流程</h3><p>见以下简易流程图：</p>
+<div align=center><img src="/images/Skill/debug/Linux内核kprobes调试/x86-kprobe.drawio.png"></div>  
+
+<p>以下是 X86 架构触发 kprobe 探测点的流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">asm_exc_int3 (IDT #BP, asm)</span><br><span class="line"> └─ exc_int3 (traps.c:1004) → do_int3_user/do_int3 (traps.c:974)</span><br><span class="line">     └─ kprobe_int3_handler (core.c:975)</span><br><span class="line">         ├─ user_mode(regs)? → 交还内核</span><br><span class="line">         ├─ addr = regs-&gt;ip - 1          ← INT3 占 1B，回退才是被替换指令地址</span><br><span class="line">         ├─ get_kprobe(addr)</span><br><span class="line">         │   找到对应的 kprobe 实例</span><br><span class="line">         │   ├─ 发现已陷入探测点的情况下再次陷入探测点 → reenter_kprobe (core.c:935)</span><br><span class="line">         │   │     HIT_* → nmissed++ + setup_singlestep(reenter=1)</span><br><span class="line">         │   │     如果是超过 2 次陷入，则避免递归：KPROBE_REENTER → dump_kprobe + BUG()</span><br><span class="line">         │   └─ 发现此时无任何正在运行的探测点</span><br><span class="line">         │        → 登记：set_current_kprobe (core.c:832) + KPROBE_HIT_ACTIVE</span><br><span class="line">         │        → p-&gt;pre_handler = aggr_pre_handler → 用户 handler</span><br><span class="line">         │        ├─ 返回非 0：用户 pre_handler() 有问题，又或者是故意的（不执行被探测指令，改变后续的代码执行）</span><br><span class="line">         │        │     →regs → reset_current_kprobe，跳过单步</span><br><span class="line">         │        └─ 返回 0 → setup_singlestep (core.c:860)</span><br><span class="line">         │              detour/boostable/emulate_op 或 关IF + ip = XOL 槽</span><br><span class="line">         ├─ 未找到，但 kprobe_is_ss 且 ip 在槽内 → &quot;second int3&quot; 单步完成</span><br><span class="line">         │     resume_singlestep (core.c:917)  # ip += (orig-copy)-INT3_INSN_SIZE</span><br><span class="line">         │     kprobe_post_process (core.c:840) # 跑 post_handler / reset / restore</span><br><span class="line">         └─ return 0 → notify_die(DIE_INT3) → KGDB 等</span><br></pre></td></tr></table></figure>
+
+<h3 id="ARM64触发探测点流程"><a href="#ARM64触发探测点流程" class="headerlink" title="ARM64触发探测点流程"></a>ARM64触发探测点流程</h3><p>以下是 ARM64 架构触发 kprobe 探测点的流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">el1h_64_debug (asm)</span><br><span class="line"> └─ el1_brk64 (entry-common.c:441)</span><br><span class="line">     └─ do_el1_brk64 (debug-monitors.c:261)</span><br><span class="line">         └─ call_el1_break_hook (debug-monitors.c:207)  ← 按 ESR brk #imm 分发</span><br><span class="line">             BUG → CFI → FAULT → KASAN → UBSAN → KGDB</span><br><span class="line">             ├─ KPROBES_BRK_IMM     → kprobe_brk_handler (kprobes.c:353)</span><br><span class="line">             ├─ KPROBES_BRK_SS_IMM  → kprobe_ss_brk_handler (kprobes.c:397)</span><br><span class="line">             └─ KRETPROBES_BRK_IMM  → kretprobe_brk_handler (kprobes.c:416)</span><br></pre></td></tr></table></figure>
+<p>ARM64 的探测流程和 X86 架构不同，它把 pre_handler() 和 post_handler() 分别放在 KPROBES_BRK_IMM 和 KPROBES_BRK_SS_IMM 。但是，ARM64 是通过 aarch64_insn_is_steppable() 来确定是否拆分运行 pre_handler() 和 post_handler() ，也可在 kprobe_brk_handler() 中执行 pre_handler() 和 post_handler() 。<br>以下是 pre_handler() 和 post_handler() 分开运行的流程：</p>
+<div align=center><img src="/images/Skill/debug/Linux内核kprobes调试/arm64-kprobe.drawio.png"></div>  
+
+<h1 id="kretprobe-的基本实现原理"><a href="#kretprobe-的基本实现原理" class="headerlink" title="kretprobe 的基本实现原理"></a>kretprobe 的基本实现原理</h1><p>kretprobe 没有独立命中机制，它的实现基座为：函数入口 kprobe + 入口偷换返回地址 + trampoline。</p>
+<ol>
+<li><code>kprobe_on_func_entry()</code>（<code>kernel/kprobes.c:2238</code>）→ <code>_kprobe_addr</code>：<strong>强制探针点在函数入口</strong>，否则 <code>-EINVAL</code>（这就是 <code>r-N</code> 偏移对 kretprobe 报错的原因）</li>
+<li><code>warn_kprobe_rereg</code> + <code>kretprobe_blacklist</code> 逐项比对（x86 有黑名单表）</li>
+<li><code>rp-&gt;data_size &gt; KRETPROBE_MAX_DATA_SIZE</code> → <code>-E2BIG</code></li>
+<li><strong>关键一招</strong>：<code>rp-&gt;kp.pre_handler = pre_handler_kretprobe</code>（<code>kernel/kprobes.c:2280</code>）— kretprobe 复用整个 kprobe 命中机制</li>
+<li><code>maxactive</code> 缺省 <code>max(10, 2*num_possible_cpus)</code></li>
+<li>实例池二选一（由 <code>CONFIG_KRETPROBE_ON_RETHOOK</code> 决定，两套代码都在本文件）：<ul>
+<li><strong>rethook 路径</strong>（<code>kernel/kprobes.c:2287-2300</code>）：<code>rethook_alloc(rp, kretprobe_rethook_handler, ...)</code> 预分配节点池 → <code>register_kprobe(&amp;rp-&gt;kp)</code></li>
+<li><strong>objpool 路径</strong>（<code>kernel/kprobes.c:2301-2319</code>）：<code>kretprobe_holder + objpool_init</code> → <code>rcu_assign_pointer(rp-&gt;rph-&gt;rp, rp)</code> → <code>register_kprobe</code></li>
+</ul>
+</li>
+</ol>
+<h1 id="kprobes-的使用"><a href="#kprobes-的使用" class="headerlink" title="kprobes 的使用"></a>kprobes 的使用</h1><h2 id="kprobe-和-kretprobe-模块编写"><a href="#kprobe-和-kretprobe-模块编写" class="headerlink" title="kprobe 和 kretprobe 模块编写"></a>kprobe 和 kretprobe 模块编写</h2><p>使用以下代码实践：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br><span class="line">157</span><br><span class="line">158</span><br><span class="line">159</span><br><span class="line">160</span><br><span class="line">161</span><br><span class="line">162</span><br><span class="line">163</span><br><span class="line">164</span><br><span class="line">165</span><br><span class="line">166</span><br><span class="line">167</span><br><span class="line">168</span><br><span class="line">169</span><br><span class="line">170</span><br><span class="line">171</span><br><span class="line">172</span><br><span class="line">173</span><br><span class="line">174</span><br><span class="line">175</span><br><span class="line">176</span><br><span class="line">177</span><br><span class="line">178</span><br><span class="line">179</span><br><span class="line">180</span><br><span class="line">181</span><br><span class="line">182</span><br><span class="line">183</span><br><span class="line">184</span><br><span class="line">185</span><br><span class="line">186</span><br><span class="line">187</span><br><span class="line">188</span><br><span class="line">189</span><br><span class="line">190</span><br><span class="line">191</span><br><span class="line">192</span><br><span class="line">193</span><br><span class="line">194</span><br><span class="line">195</span><br><span class="line">196</span><br><span class="line">197</span><br><span class="line">198</span><br><span class="line">199</span><br><span class="line">200</span><br><span class="line">201</span><br><span class="line">202</span><br><span class="line">203</span><br><span class="line">204</span><br><span class="line">205</span><br><span class="line">206</span><br><span class="line">207</span><br><span class="line">208</span><br><span class="line">209</span><br><span class="line">210</span><br><span class="line">211</span><br><span class="line">212</span><br><span class="line">213</span><br><span class="line">214</span><br><span class="line">215</span><br><span class="line">216</span><br><span class="line">217</span><br><span class="line">218</span><br><span class="line">219</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// SPDX-License-Identifier: GPL-2.0</span></span><br><span class="line"><span class="comment">/*</span></span><br><span class="line"><span class="comment"> * kprobe_lab — kprobe/kretprobe 模块 API 实践（x86_64 与 arm64 通用）</span></span><br><span class="line"><span class="comment"> *</span></span><br><span class="line"><span class="comment"> * 演示点（对照源码）：</span></span><br><span class="line"><span class="comment"> *  1. register_kprobe：symbol_name 定位 + pre/post handler</span></span><br><span class="line"><span class="comment"> *     - pre_handler 时 x86 的 regs-&gt;ip = addr+1（int3 已消耗一字节），</span></span><br><span class="line"><span class="comment"> *       arm64 的 pc = addr（BRK 不前进）——打印可见差异</span></span><br><span class="line"><span class="comment"> *     - post_handler 在 XOL 单步之后运行：ip 已越过被探测指令</span></span><br><span class="line"><span class="comment"> *  2. 聚合与优化：</span></span><br><span class="line"><span class="comment"> *     - kp 与 kr.kp 挂同一地址 → kprobes/list 中同地址多行（aggr_kprobe）</span></span><br><span class="line"><span class="comment"> *     - 带 post_handler 的探针永不跳转优化（optimize 的条件之一）</span></span><br><span class="line"><span class="comment"> *     - kp2 独立地址且仅 pre → x86 上被 kprobe_optimizer 换成 5 字节 JMP（O 标志）</span></span><br><span class="line"><span class="comment"> *  3. kretprobe：entry_handler 存参（per-instance data），</span></span><br><span class="line"><span class="comment"> *     返回点 handler 取 retval（trampoline 截获真实返回地址）</span></span><br><span class="line"><span class="comment"> *  4. bad_target：黑名单符号注册被拒（-EINVAL）</span></span><br><span class="line"><span class="comment"> */</span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/module.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/kprobes.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/ktime.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/stacktrace.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">char</span> *target = <span class="string">&quot;vfs_read&quot;</span>;</span><br><span class="line">module_param(target, charp, <span class="number">0444</span>);</span><br><span class="line">MODULE_PARM_DESC(target, <span class="string">&quot;probe target symbol&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">char</span> *target2 = <span class="string">&quot;vfs_write&quot;</span>;</span><br><span class="line">module_param(target2, charp, <span class="number">0444</span>);</span><br><span class="line">MODULE_PARM_DESC(target2, <span class="string">&quot;second (optimizable) probe target&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">unsigned</span> <span class="type">int</span> offset;</span><br><span class="line">module_param(offset, uint, <span class="number">0444</span>);</span><br><span class="line">MODULE_PARM_DESC(offset, <span class="string">&quot;probe offset within symbol (arm64: 4 字节倍数)&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">char</span> *bad_target = <span class="string">&quot;&quot;</span>;</span><br><span class="line">module_param(bad_target, charp, <span class="number">0444</span>);</span><br><span class="line">MODULE_PARM_DESC(target, <span class="string">&quot;blacklist symbol to try (empty = skip)&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">unsigned</span> <span class="type">long</span> g_hits, g_rhits;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* pre_handler 里 ip 的含义两架构不同：x86 的 int3 已耗 1 字节(ip=探针+1)；</span></span><br><span class="line"><span class="comment"> * arm64 的 BRK 不前进(pc=探针地址)。 */</span></span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_X86_64</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> PRE_IP_NOTE <span class="string">&quot;x86: ip=探针地址+1（int3 已耗 1 字节）&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> PRE_IP_NOTE <span class="string">&quot;arm64: pc=探针地址（BRK 不前进）&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line"></span><br><span class="line"><span class="comment">/* 取第 n 个整型参数：x86_64 SysV(di,si,dx,cx,r8,r9) / arm64 AAPCS64(x0..x7) */</span></span><br><span class="line"><span class="type">static</span> <span class="type">unsigned</span> <span class="type">long</span> <span class="title function_">argn</span><span class="params">(<span class="type">const</span> <span class="keyword">struct</span> pt_regs *r, <span class="type">unsigned</span> <span class="type">int</span> n)</span></span><br><span class="line">&#123;</span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_X86_64</span></span><br><span class="line">	<span class="keyword">switch</span> (n) &#123;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">0</span>: <span class="keyword">return</span> r-&gt;di;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">1</span>: <span class="keyword">return</span> r-&gt;si;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">2</span>: <span class="keyword">return</span> r-&gt;dx;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">3</span>: <span class="keyword">return</span> r-&gt;cx;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">4</span>: <span class="keyword">return</span> r-&gt;r8;</span><br><span class="line">	<span class="keyword">case</span> <span class="number">5</span>: <span class="keyword">return</span> r-&gt;r9;</span><br><span class="line">	&#125;</span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line">	<span class="keyword">if</span> (n &lt; <span class="number">8</span>)</span><br><span class="line">		<span class="keyword">return</span> r-&gt;regs[n];</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* ---------- 1. 经典 kprobe：pre + post ---------- */</span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">kp_pre</span><span class="params">(<span class="keyword">struct</span> kprobe *p, <span class="keyword">struct</span> pt_regs *regs)</span></span><br><span class="line">&#123;</span><br><span class="line">	g_hits++;</span><br><span class="line">	<span class="keyword">if</span> (g_hits &lt;= <span class="number">3</span>) &#123;</span><br><span class="line">		pr_info(<span class="string">&quot;pre : cpu=%d comm=%s ctx=%s\n&quot;</span>,</span><br><span class="line">			smp_processor_id(), current-&gt;comm,</span><br><span class="line">			in_hardirq() ? <span class="string">&quot;HARDIRQ&quot;</span> :</span><br><span class="line">			in_serving_softirq() ? <span class="string">&quot;SOFTIRQ&quot;</span> :</span><br><span class="line">			in_task() ? <span class="string">&quot;TASK&quot;</span> : <span class="string">&quot;OTHER&quot;</span>);</span><br><span class="line">		<span class="keyword">if</span> (in_hardirq()) &#123;</span><br><span class="line">			<span class="type">unsigned</span> <span class="type">long</span> entries[<span class="number">10</span>];</span><br><span class="line">			<span class="type">unsigned</span> <span class="type">int</span> n = stack_trace_save(entries, <span class="number">10</span>, <span class="number">3</span>);</span><br><span class="line">			stack_trace_print(entries, n, <span class="number">24</span>);</span><br><span class="line">		&#125;</span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_ARM64</span></span><br><span class="line">		<span class="comment">/* 决定性观测：slot=NULL → 当场模拟（单异常）；非 NULL → XOL 改道（双异常）*/</span></span><br><span class="line">		pr_info(<span class="string">&quot;xol : slot=%px  %s\n&quot;</span>, p-&gt;ainsn.xol_insn,</span><br><span class="line">			p-&gt;ainsn.xol_insn ? <span class="string">&quot;(XOL 改道: eret 进 slot 跑副本, 撞 BRK#0x006 二次陷入)&quot;</span></span><br><span class="line">					  : <span class="string">&quot;(当场模拟: 不离开异常①, 单异常完成)&quot;</span>);</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;	<span class="comment">/* 返回非 0 = 自己改了 ip 跳走，跳过单步 */</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">kp_post</span><span class="params">(<span class="keyword">struct</span> kprobe *p, <span class="keyword">struct</span> pt_regs * regs, <span class="type">unsigned</span> <span class="type">long</span> flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">if</span> (g_hits &lt;= <span class="number">3</span>)</span><br><span class="line">		pr_info(<span class="string">&quot;post: ip=%lx (已越过被探测指令，XOL 单步完成)\n&quot;</span>,</span><br><span class="line">			instruction_pointer(regs));</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="class"><span class="keyword">struct</span> <span class="title">kprobe</span> <span class="title">kp</span> =</span> &#123;</span><br><span class="line">	.symbol_name  = <span class="literal">NULL</span>,	<span class="comment">/* init 里指向 target */</span></span><br><span class="line">	.offset       = <span class="number">0</span>,	<span class="comment">/* init 里可被 offset 参数覆盖 */</span></span><br><span class="line">	.pre_handler  = kp_pre,</span><br><span class="line">	.post_handler = kp_post,</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* ---------- 2. 同地址第二个探针：只带 pre（x86 可跳转优化） ---------- */</span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">kp2_pre</span><span class="params">(<span class="keyword">struct</span> kprobe *p, <span class="keyword">struct</span> pt_regs *regs)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;	<span class="comment">/* 故意沉默：只为了聚合同一地址 + 展示优化差异 */</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="class"><span class="keyword">struct</span> <span class="title">kprobe</span> <span class="title">kp2</span> =</span> &#123;</span><br><span class="line">	.pre_handler = kp2_pre,</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* ---------- 3. kretprobe ---------- */</span></span><br><span class="line"></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">kr_data</span> &#123;</span></span><br><span class="line">	u64 entry_ns;</span><br><span class="line">	<span class="type">unsigned</span> <span class="type">long</span> arg2;</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">kr_entry</span><span class="params">(<span class="keyword">struct</span> kretprobe_instance *ri, <span class="keyword">struct</span> pt_regs *regs)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">kr_data</span> *<span class="title">d</span> =</span> (<span class="keyword">struct</span> kr_data *)ri-&gt;data;</span><br><span class="line"></span><br><span class="line">	d-&gt;entry_ns = ktime_get_ns();</span><br><span class="line">	d-&gt;arg2 = argn(regs, <span class="number">2</span>);</span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;	<span class="comment">/* 返回非 0 = 丢弃本实例（handler 不再被调） */</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">kr_ret</span><span class="params">(<span class="keyword">struct</span> kretprobe_instance *ri, <span class="keyword">struct</span> pt_regs *regs)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">kr_data</span> *<span class="title">d</span> =</span> (<span class="keyword">struct</span> kr_data *)ri-&gt;data;</span><br><span class="line"></span><br><span class="line">	g_rhits++;</span><br><span class="line">	<span class="keyword">if</span> (g_rhits &lt;= <span class="number">3</span>)</span><br><span class="line">		pr_info(<span class="string">&quot;ret : retval=%ld arg2=%lu 耗时=%lldns (trampoline 截获返回)\n&quot;</span>,</span><br><span class="line">			regs_return_value(regs), d-&gt;arg2,</span><br><span class="line">			ktime_get_ns() - d-&gt;entry_ns);</span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="class"><span class="keyword">struct</span> <span class="title">kretprobe</span> <span class="title">kr</span> =</span> &#123;</span><br><span class="line">	.handler       = kr_ret,</span><br><span class="line">	.entry_handler = kr_entry,</span><br><span class="line">	.maxactive     = <span class="number">16</span>,	<span class="comment">/* 并发实例上限，耗尽则 nmissed++ */</span></span><br><span class="line">	.data_size     = <span class="keyword">sizeof</span>(<span class="keyword">struct</span> kr_data),</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* ---------- 4. 黑名单符号注册演示 ---------- */</span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="class"><span class="keyword">struct</span> <span class="title">kprobe</span> <span class="title">kp_bad</span>;</span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> __init <span class="title function_">kprobe_lab_init</span><span class="params">(<span class="type">void</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">int</span> ret;</span><br><span class="line"></span><br><span class="line">	kp.symbol_name = target;</span><br><span class="line">	kp.offset      = offset;</span><br><span class="line"></span><br><span class="line">	ret = register_kprobe(&amp;kp);</span><br><span class="line">	<span class="comment">/* kp.opcode = 注册瞬间（打 BRK 补丁前）保存的原始指令，是解码器的真实输入 */</span></span><br><span class="line">	pr_info(<span class="string">&quot;probe @ %px, opcode = 0x%08x (offset=%u)\n&quot;</span>,</span><br><span class="line">		kp.addr, kp.opcode, offset);</span><br><span class="line">	<span class="keyword">if</span> (ret) &#123;</span><br><span class="line">		pr_err(<span class="string">&quot;register_kprobe(%s) 失败: %d\n&quot;</span>, target, ret);</span><br><span class="line">		<span class="keyword">return</span> ret;</span><br><span class="line">	&#125;</span><br><span class="line">	pr_info(<span class="string">&quot;kprobe#1 (pre+post) 已挂在 %s\n&quot;</span>, target);</span><br><span class="line"></span><br><span class="line">	kp2.symbol_name = target2;	<span class="comment">/* 独立地址：与带 post 的探针聚合会抑制优化 */</span></span><br><span class="line">	ret = register_kprobe(&amp;kp2);</span><br><span class="line">	<span class="keyword">if</span> (ret)</span><br><span class="line">		pr_err(<span class="string">&quot;register_kprobe(%s) 失败: %d（不影响后续）\n&quot;</span>, target2, ret);</span><br><span class="line">	<span class="keyword">else</span></span><br><span class="line">		pr_info(<span class="string">&quot;kprobe#2 (仅 pre) 挂在 %s（独立地址，x86 上可被优化成 JMP）\n&quot;</span>,</span><br><span class="line">			target2);</span><br><span class="line"></span><br><span class="line">	kr.kp.symbol_name = target;</span><br><span class="line">	ret = register_kretprobe(&amp;kr);</span><br><span class="line">	<span class="keyword">if</span> (ret)</span><br><span class="line">		pr_err(<span class="string">&quot;register_kretprobe(%s) 失败: %d\n&quot;</span>, target, ret);</span><br><span class="line">	<span class="keyword">else</span></span><br><span class="line">		pr_info(<span class="string">&quot;kretprobe (entry+ret) 已挂在 %s\n&quot;</span>, target);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (bad_target &amp;&amp; bad_target[<span class="number">0</span>]) &#123;</span><br><span class="line">		kp_bad.symbol_name = bad_target;</span><br><span class="line">		ret = register_kprobe(&amp;kp_bad);</span><br><span class="line">		<span class="comment">/* 期待 -EINVAL：NOKPROBE_SYMBOL/黑名单区域拒绝注册 */</span></span><br><span class="line">		pr_info(<span class="string">&quot;黑名单符号 %s 注册返回 %d（-EINVAL=%d）\n&quot;</span>,</span><br><span class="line">			bad_target, ret, -EINVAL);</span><br><span class="line">		<span class="keyword">if</span> (!ret) &#123;</span><br><span class="line">			unregister_kprobe(&amp;kp_bad);</span><br><span class="line">			pr_warn(<span class="string">&quot;%s 竟然不在黑名单（本架构），已立即注销\n&quot;</span>,</span><br><span class="line">				bad_target);</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">void</span> __exit <span class="title function_">kprobe_lab_exit</span><span class="params">(<span class="type">void</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">	unregister_kretprobe(&amp;kr);</span><br><span class="line">	unregister_kprobe(&amp;kp2);</span><br><span class="line">	unregister_kprobe(&amp;kp);</span><br><span class="line"></span><br><span class="line">	pr_info(<span class="string">&quot;退出统计: kprobe hits=%lu nmissed=%lu/%lu | kretprobe hits=%lu nmissed=%d\n&quot;</span>,</span><br><span class="line">		g_hits, kp.nmissed, kp2.nmissed, g_rhits, kr.nmissed);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">module_init(kprobe_lab_init);</span><br><span class="line">module_exit(kprobe_lab_exit);</span><br><span class="line">MODULE_LICENSE(<span class="string">&quot;GPL&quot;</span>);</span><br><span class="line">MODULE_DESCRIPTION(<span class="string">&quot;kprobe/kretprobe module API lab (x86_64 + arm64)&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<h2 id="在-Ftrace-使用-Kprobe"><a href="#在-Ftrace-使用-Kprobe" class="headerlink" title="在 Ftrace 使用 Kprobe"></a>在 Ftrace 使用 Kprobe</h2><p>ARM64 不支持 kprobe on Ftrace ，推荐在 X86 运行。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#!/bin/sh</span></span><br><span class="line"><span class="comment"># kprobe-tour.sh — kprobe_events 动态打点上手动线（guest 内运行）</span></span><br><span class="line"><span class="comment">#   用法： sh /mnt/host/kprobe-tour.sh</span></span><br><span class="line"><span class="comment">#   作为 /init 的 autorun 跑时以 poweroff -f 收尾（见 scripts/smoke-test.sh 约定）</span></span><br><span class="line"><span class="comment">#</span></span><br><span class="line"><span class="comment"># 两条纪律（本脚本执行时遵守）：</span></span><br><span class="line"><span class="comment">#  1. 删/清探针前先 disable：v7.2 里 `&gt; kprobe_events` 带 O_TRUNC，open 阶段走</span></span><br><span class="line"><span class="comment">#     dyn_events_release_all()，存在 enabled 事件时直接返回 -EBUSY（busybox 报</span></span><br><span class="line"><span class="comment">#     &quot;can&#x27;t create ... Device or resource busy&quot;），命令根本不执行。见 [9]。</span></span><br><span class="line"><span class="comment">#  2. 打点在读路径函数（vfs_read 等）上时，绝不能在 tracing_on=1 时读 trace 文件：</span></span><br><span class="line"><span class="comment">#     读 trace → 触发探针 → 落新记录 → 读不完（自观测放大，实测把 VM 挂死）。</span></span><br><span class="line"><span class="comment">#  3. workload 要确认真的走目标函数：busybox `cat` 走 sendfile 不调 vfs_read，</span></span><br><span class="line"><span class="comment">#     用 dd/grep/head 才可靠（实测同一探测点 dd=23 条、cat=0 条）。</span></span><br><span class="line">TR=/sys/kernel/tracing</span><br><span class="line">ADDR=$(awk <span class="string">&#x27;/ T vfs_read$/&#123;print $1; exit&#125;&#x27;</span> /proc/kallsyms)</span><br><span class="line">READ=<span class="string">&#x27;dd if=/init of=/dev/null bs=64&#x27;</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="title">koff</span></span>() &#123; <span class="keyword">for</span> e <span class="keyword">in</span> <span class="variable">$TR</span>/events/kprobes/*; <span class="keyword">do</span> [ -d <span class="string">&quot;<span class="variable">$e</span>&quot;</span> ] &amp;&amp; <span class="built_in">echo</span> 0 &gt; <span class="string">&quot;<span class="variable">$e</span>/enable&quot;</span> 2&gt;/dev/null; <span class="keyword">done</span>; &#125;</span><br><span class="line"><span class="function"><span class="title">kclear</span></span>() &#123; koff; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/kprobe_events; &#125;</span><br><span class="line"><span class="function"><span class="title">probe</span></span>() &#123; <span class="built_in">echo</span> <span class="string">&quot;<span class="variable">$1</span>&quot;</span> &gt; <span class="variable">$TR</span>/kprobe_events; <span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/events/kprobes/<span class="variable">$2</span>/enable; &#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;########## KPROBE TOUR BEGIN ##########&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [0] 环境 ---&quot;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;kernel=<span class="subst">$(uname -r)</span>  nproc=<span class="subst">$(nproc)</span>&quot;</span></span><br><span class="line"><span class="built_in">ls</span> -l <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;vfs_read 运行期地址 = 0x<span class="variable">$ADDR</span>   blacklist 条目=<span class="subst">$(wc -l &lt; /sys/kernel/debug/kprobes/blacklist)</span>&quot;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;available_filter_functions(FUNCTION_TRACER) 存在? <span class="subst">$(test -e $TR/available_filter_functions &amp;&amp; echo yes || echo no)</span>&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [1] 入口探针 + \$argN 自动取参（trace 行 + format 字段）---&quot;</span></span><br><span class="line"><span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on; kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line">probe <span class="string">&#x27;p:k_read vfs_read file=$arg1 buf=$arg2 cnt=$arg3&#x27;</span> k_read</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;定义回读: <span class="subst">$(cat $TR/kprobe_events)</span>&quot;</span></span><br><span class="line">grep -E <span class="string">&#x27;field:(file|buf|cnt);|print fmt&#x27;</span> <span class="variable">$TR</span>/events/kprobes/k_read/format</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line"><span class="built_in">tail</span> -2 <span class="variable">$TR</span>/trace</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [1b] 不写参数名时，字段名是位置编号而非 \$argN 的 N ---&quot;</span></span><br><span class="line">kclear</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:k_name vfs_read $arg3&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line">grep <span class="string">&#x27;field:&#x27;</span> <span class="variable">$TR</span>/events/kprobes/k_name/format | <span class="built_in">tail</span> -1</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [2] \$argN 与 %REG 同行对照（x86_64: arg1=rdi arg2=rsi arg3=rdx）---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line">probe <span class="string">&#x27;p:k_cmp vfs_read a1=$arg1 b1=%di a2=$arg2 b2=%si a3=$arg3 b3=%dx&#x27;</span> k_cmp</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line"><span class="built_in">tail</span> -1 <span class="variable">$TR</span>/trace</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [3] 用户态指针用 ustring；@SYM 读全局数据符号 ---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line">probe <span class="string">&#x27;p:k_open do_sys_openat2 dfd=$arg1 fn=+0($arg2):ustring&#x27;</span> k_open</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:k_data vfs_read nr_open=@sysctl_nr_open&#x27;</span> &gt;&gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/events/kprobes/k_data/enable</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line">grep -E <span class="string">&#x27;k_open:|k_data:&#x27;</span> <span class="variable">$TR</span>/trace | <span class="built_in">tail</span> -3</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [4] kretprobe：\$retval + 入口参数（\$arg 在入口保存，返回点取）---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line">probe <span class="string">&#x27;r:k_ret vfs_read cnt=$arg3 ret=$retval&#x27;</span> k_ret</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line"><span class="built_in">tail</span> -2 <span class="variable">$TR</span>/trace</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;/init 字节数 = <span class="subst">$(wc -c &lt; /init)</span>&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [5] kprobe_profile：hits 是探针命中数（含 tracing_on=0 期间），≠ 记录条数 ---&quot;</span></span><br><span class="line"><span class="built_in">cat</span> <span class="variable">$TR</span>/kprobe_profile</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [6] filter：按 \$comm 只记 dd 触发的读 ---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line">probe <span class="string">&#x27;p:k_f vfs_read cnt=$arg3 who=$comm&#x27;</span> k_f</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;who == &quot;dd&quot;&#x27;</span> &gt; <span class="variable">$TR</span>/events/kprobes/k_f/filter</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;filter = <span class="subst">$(cat $TR/events/kprobes/k_f/filter)</span>&quot;</span></span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; grep -c . /init &gt; /dev/null; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;命中行数 = <span class="subst">$(grep -c &#x27;k_f:&#x27; $TR/trace)</span>（grep 的读被过滤掉）&quot;</span></span><br><span class="line"><span class="built_in">tail</span> -1 <span class="variable">$TR</span>/trace</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [7] 失败姿势（写回 -EINVAL/-EILSEQ，原因都在 error_log）---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/error_log</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:bad1 vfs_read+1&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:bad2 vfs_read $arg*&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:bad3 vfs_read ret=$retval&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:bad4 vfs_read+8 cnt=$arg3&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;p:bad5 0x<span class="variable">$ADDR</span> cnt=\$arg3&quot;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:bad6 vfs_read cnt=$arg3 who=$comm&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;who == 42&#x27;</span> &gt; <span class="variable">$TR</span>/events/kprobes/bad6/filter</span><br><span class="line"><span class="built_in">cat</span> <span class="variable">$TR</span>/error_log</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [8] 任意指令地址：kallsyms 运行期地址 + %REG（地址形式不能用 \$argN）---&quot;</span></span><br><span class="line">kclear; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/trace</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;p:k_addr 0x<span class="variable">$ADDR</span> one=%di two=%si&quot;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;1&quot;</span> &gt; <span class="variable">$TR</span>/events/kprobes/k_addr/enable</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/tracing_on; <span class="built_in">eval</span> <span class="variable">$READ</span>; <span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/tracing_on</span><br><span class="line"><span class="built_in">tail</span> -1 <span class="variable">$TR</span>/trace</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [9] 坑：事件 enabled 时 &#x27;&gt; kprobe_events&#x27; 的 open 直接 EBUSY ---&quot;</span></span><br><span class="line">kclear</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;p:k_busy vfs_read cnt=$arg3&#x27;</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> 1 &gt; <span class="variable">$TR</span>/events/kprobes/k_busy/enable</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;  (a) enabled 状态下 echo &gt; kprobe_events :&quot;</span>; <span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;  (b) 改用 &gt;&gt; 追加 :&quot;</span>; <span class="built_in">echo</span> <span class="string">&#x27;p:k_busy2 vfs_read cnt=$arg3&#x27;</span> &gt;&gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;      kprobe_events 现有 <span class="subst">$(wc -l &lt; $TR/kprobe_events)</span> 行&quot;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;  (c) 先 disable 再 &gt; :&quot;</span></span><br><span class="line"><span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/events/kprobes/k_busy/enable</span><br><span class="line"><span class="built_in">echo</span> 0 &gt; <span class="variable">$TR</span>/events/kprobes/k_busy2/enable</span><br><span class="line"><span class="built_in">echo</span> &gt; <span class="variable">$TR</span>/kprobe_events</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;      kprobe_events 现有 <span class="subst">$(wc -l &lt; $TR/kprobe_events)</span> 行&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;--- [10] 清理 ---&quot;</span></span><br><span class="line">kclear</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;剩余 probe: <span class="subst">$(wc -l &lt; $TR/kprobe_events)</span> 行&quot;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;########## KPROBE TOUR END ##########&quot;</span></span><br></pre></td></tr></table></figure>
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/printk/" rel="tag"># printk</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/" rel="prev" title="Linux 内核 printk 调试">
+                  <i class="fa fa-angle-left"></i> Linux 内核 printk 调试
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/" rel="next" title="T536 - 根文件系统OverlayFS">
+                  T536 - 根文件系统OverlayFS <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

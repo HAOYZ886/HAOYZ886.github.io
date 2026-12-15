@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="功能概述内核发生 oops &#x2F; panic 时,将内核日志写入 NAND Flash 的 “pstore” 专用分区。系统重启后挂载 pstore 文件系统即可读取崩溃日志,用于事后定位死机原因。 实现基于全志 BSP 自带的 mtdpstore(pstore_zone 的 MTD 后端)与 spinand 驱动的 panic 写路径。 能力边界:仅支持 kmsg(oops&#x2F;p">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="T153 - Panic后日志转储（NandFlash版本）">
+<meta property="og:url" content="http://example.com/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="功能概述内核发生 oops &#x2F; panic 时,将内核日志写入 NAND Flash 的 “pstore” 专用分区。系统重启后挂载 pstore 文件系统即可读取崩溃日志,用于事后定位死机原因。 实现基于全志 BSP 自带的 mtdpstore(pstore_zone 的 MTD 后端)与 spinand 驱动的 panic 写路径。 能力边界:仅支持 kmsg(oops&#x2F;p">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/1786515049014-324925d2-4641-4eba-913c-02f1f3a55b22.png">
+<meta property="og:image" content="http://example.com/images/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/1786515078124-b7842cb6-0302-4288-8b46-a95d41979afe.png">
+<meta property="og:image" content="http://example.com/images/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/1786515102276-b0df3ccb-4d5d-425f-a5ff-c835e317f04d.png">
+<meta property="article:published_time" content="2026-08-11T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:22:53.507Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="NandFlash">
+<meta property="article:tag" content="T153">
+<meta property="article:tag" content="pstore">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/1786515049014-324925d2-4641-4eba-913c-02f1f3a55b22.png">
+
+
+<link rel="canonical" href="http://example.com/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/","path":"2026/08/12/配置/allwinner/T153 Panic后日志转储（NandFlash版本）/","title":"T153 - Panic后日志转储（NandFlash版本）"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>T153 - Panic后日志转储（NandFlash版本） | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8A%9F%E8%83%BD%E6%A6%82%E8%BF%B0"><span class="nav-number">1.</span> <span class="nav-text">功能概述</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B7%A5%E4%BD%9C%E5%8E%9F%E7%90%86"><span class="nav-number">2.</span> <span class="nav-text">工作原理</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%B4%A9%E6%BA%83%E5%86%99%E8%B7%AF%E5%BE%84"><span class="nav-number">2.1.</span> <span class="nav-text">崩溃写路径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AD%98%E5%82%A8%E5%B8%83%E5%B1%80"><span class="nav-number">2.2.</span> <span class="nav-text">存储布局</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%90%AF%E5%8A%A8%E6%81%A2%E5%A4%8D%E8%B7%AF%E5%BE%84"><span class="nav-number">2.3.</span> <span class="nav-text">2.3 启动恢复路径</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E9%85%8D%E7%BD%AE%E6%AD%A5%E9%AA%A4"><span class="nav-number">3.</span> <span class="nav-text">3. 配置步骤</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E5%86%85%E6%A0%B8%E9%85%8D%E7%BD%AE"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 内核配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%86%85%E6%A0%B8%E4%BF%AE%E6%94%B9"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 内核修改</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-U-Boot-%E9%85%8D%E7%BD%AE"><span class="nav-number">3.3.</span> <span class="nav-text">3.3 U-Boot 配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E7%BC%96%E8%AF%91%E4%B8%8E%E7%83%A7%E5%BD%95"><span class="nav-number">3.4.</span> <span class="nav-text">3.3 编译与烧录</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%AA%8C%E8%AF%81"><span class="nav-number">4.</span> <span class="nav-text">4. 验证</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E8%A7%A6%E5%8F%91%E5%B4%A9%E6%BA%83"><span class="nav-number">4.1.</span> <span class="nav-text">4.1 触发崩溃</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E8%AF%BB%E5%8F%96%E6%97%A5%E5%BF%97"><span class="nav-number">4.2.</span> <span class="nav-text">4.2 读取日志</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%B8%85%E9%99%A4%E6%97%A5%E5%BF%97"><span class="nav-number">4.3.</span> <span class="nav-text">4.3 清除日志</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-FAQ"><span class="nav-number">5.</span> <span class="nav-text">5. FAQ</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-console-pmsg-size-%E4%B8%BA-0-%E4%BB%85%E6%94%AF%E6%8C%81-kmsg"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 console&#x2F;pmsg size 为 0:仅支持 kmsg</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E8%B0%83%E8%AF%95%E8%BE%85%E5%8A%A9-%E6%9F%A5%E7%9C%8B-mtdpstore-%E8%AF%A6%E7%BB%86%E6%97%A5%E5%BF%97"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 调试辅助:查看 mtdpstore 详细日志</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%9B%B8%E5%85%B3%E4%BB%A3%E7%A0%81%E4%B8%8E%E9%85%8D%E7%BD%AE%E4%BD%8D%E7%BD%AE"><span class="nav-number">6.</span> <span class="nav-text">6. 相关代码与配置位置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E9%99%90%E5%88%B6%E4%B8%8E%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9"><span class="nav-number">7.</span> <span class="nav-text">7. 限制与注意事项</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/08/12/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88NandFlash%E7%89%88%E6%9C%AC%EF%BC%89/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="T153 - Panic后日志转储（NandFlash版本） | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          T153 - Panic后日志转储（NandFlash版本）
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-08-12 00:00:00" itemprop="dateCreated datePublished" datetime="2026-08-12T00:00:00+08:00">2026-08-12</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:22:53" itemprop="dateModified" datetime="2026-12-14T21:22:53+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E9%85%8D%E7%BD%AE/" itemprop="url" rel="index"><span itemprop="name">配置</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>1.4k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>5 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="功能概述"><a href="#功能概述" class="headerlink" title="功能概述"></a>功能概述</h2><p>内核发生 oops &#x2F; panic 时,将内核日志写入 NAND Flash 的 “pstore” 专用分区。系统重启后挂载 pstore 文件系统即可读取崩溃日志,用于事后定位死机原因。</p>
+<p>实现基于全志 BSP 自带的 <strong>mtdpstore</strong>(<code>pstore_zone</code> 的 MTD 后端)与 <strong>spinand 驱动的 panic 写路径</strong>。</p>
+<p><strong>能力边界:仅支持 kmsg(oops&#x2F;panic)</strong>。<code>CONFIG_PSTORE_CONSOLE</code> &#x2F; <code>CONFIG_PSTORE_PMSG</code> 不会生效,注册时 console&#x2F;pmsg&#x2F;ftrace size 恒为 0,这是驱动设计如此(见 <!-- 这是一个链接，标题为：5.3 --><br><a href="#53-consolepmsg-size-%E4%B8%BA-0%E4%BB%85%E6%94%AF%E6%8C%81-kmsg">5.3</a>)。</p>
+<span id="more"></span>
+
+<h2 id="工作原理"><a href="#工作原理" class="headerlink" title="工作原理"></a>工作原理</h2><h3 id="崩溃写路径"><a href="#崩溃写路径" class="headerlink" title="崩溃写路径"></a>崩溃写路径</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">panic()</span><br><span class="line"> └─ kmsg_dump(KMSG_DUMP_PANIC)</span><br><span class="line">     └─ pstore_dump()                      (fs/pstore/platform.c)</span><br><span class="line">         └─ psz_pstore_write()             (fs/pstore/zone.c, panic 时置 on_panic)</span><br><span class="line">             └─ psz_kmsg_write() → psz_zone_write()</span><br><span class="line">                 └─ mtdpstore_panic_write()  (bsp/drivers/mtd/mtdpstore.c)</span><br><span class="line">                     └─ mtd_panic_write() → aw_spinand_panic_write()</span><br><span class="line">                         (bsp/drivers/mtd/awnand/spinand/sunxi-core.c)</span><br></pre></td></tr></table></figure>
+
+<p>NAND 的 panic 写不依赖中断(panic 后中断不可靠),由 <code>aw_spinand_panic_write</code> 以轮询方式完成擦写,并由 <code>CONFIG_AW_SPINAND_PSTORE_PANIC_WRITE</code> 自动 select <code>AW_SPI_NG_ATOMIC_XFER</code> 保证 SPI 控制器支持 panic 上下文传输。</p>
+<h3 id="存储布局"><a href="#存储布局" class="headerlink" title="存储布局"></a>存储布局</h3><table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分区名</td>
+<td><code>pstore</code></td>
+</tr>
+<tr>
+<td>分区大小</td>
+<td>512 KB(内核侧 <code>PSTORE_SIZE_KB=512</code>,sunxi-spinand.h;u-boot 侧 <code>AW_SPINAND_RESERVED_FOR_PSTORE_KB</code>)</td>
+</tr>
+<tr>
+<td>zone 大小</td>
+<td>64 KB × 8 个(<code>CONFIG_AW_MTD_PSTORE_KMSG_SIZE</code> 默认 64,须为 4096 对齐且 ≤ 擦除块大小)</td>
+</tr>
+<tr>
+<td>写入方式</td>
+<td>环形覆盖:8 个 zone 按序写,写满后复用</td>
+</tr>
+</tbody></table>
+<p>分区由 <strong>spinand 驱动</strong>(而非 sys_partition.fex)在 MTD 分区表中插入,位于 <code>boot_param</code> 之后、<code>kernel</code>&#x2F;<code>sys</code> 之前。</p>
+<h3 id="2-3-启动恢复路径"><a href="#2-3-启动恢复路径" class="headerlink" title="2.3 启动恢复路径"></a>2.3 启动恢复路径</h3><p>启动时 <code>pstore_zone</code> 逐个 zone 读取 52 字节头(12 字节 <code>psz_buffer</code> + 40 字节 <code>psz_kmsg_header</code>)校验签名;签名不匹配(擦除态全 0xFF)即视为空 zone。所有 zone 无有效数据时打印 “no valid data in kmsg dump zone N”,这是<strong>空分区首次启动的正常现象</strong>,不是错误。</p>
+<h2 id="3-配置步骤"><a href="#3-配置步骤" class="headerlink" title="3. 配置步骤"></a>3. 配置步骤</h2><h3 id="3-1-内核配置"><a href="#3-1-内核配置" class="headerlink" title="3.1 内核配置"></a>3.1 内核配置</h3><p>修改 <code>device/config/chips/t153/configs/demo_nand/linux-5.10-rt/buildroot_linux_defconfig</code>:</p>
+<figure class="highlight latex"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="params">#</span> 开启 pstore</span><br><span class="line">CONFIG<span class="built_in">_</span>PSTORE=y</span><br><span class="line"></span><br><span class="line"><span class="params">#</span> mtdpstore 使用的 MTD 分区名</span><br><span class="line">CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>MTD<span class="built_in">_</span>PSTORE<span class="built_in">_</span>MTDDEV=&quot;pstore&quot;</span><br><span class="line"></span><br><span class="line"><span class="params">#</span> 创建 pstore MTD 分区(会自动 select CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>MTD<span class="built_in">_</span>PSTORE,无需手动写)</span><br><span class="line">CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>SPINAND<span class="built_in">_</span>PSTORE<span class="built_in">_</span>MTD<span class="built_in">_</span>PART=y</span><br><span class="line"></span><br><span class="line"><span class="params">#</span> 支持 panic 上下文写 NAND(自动 select CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>SPI<span class="built_in">_</span>NG<span class="built_in">_</span>ATOMIC<span class="built_in">_</span>XFER)</span><br><span class="line">CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>SPINAND<span class="built_in">_</span>PSTORE<span class="built_in">_</span>PANIC<span class="built_in">_</span>WRITE=y</span><br><span class="line"></span><br><span class="line"><span class="params">#</span> 必须移除:与 pstore 抢 panic</span><br><span class="line"><span class="params">#</span> CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>CRASHDUMP=y   ← 删除</span><br></pre></td></tr></table></figure>
+
+<p>注意:</p>
+<ul>
+<li><code>CONFIG_AW_MTD_PSTORE=y</code> 不需要显式配置,由 <code>AW_SPINAND_PSTORE_MTD_PART</code> 自动 select。</li>
+<li>不要开启 <code>CONFIG_AW_CRASHDUMP</code>(TigerDump 抓取功能),它会在 <code>kmsg_dump()</code> 之前接管 panic 流程,导致 pstore 永远写不进去。</li>
+</ul>
+<h3 id="3-2-内核修改"><a href="#3-2-内核修改" class="headerlink" title="3.2 内核修改"></a>3.2 内核修改</h3><p>这是原厂驱动缺陷，持有锁aw_psmtd_lock后，错误返回分支并没有释放锁就直接返回，导致出现递归死锁。</p>
+<p>按以下步骤修改：</p>
+<!-- 这是一张图片，ocr 内容为： -->
+<div align="center"><img src="/images/配置/allwinner/T153 Panic后日志转储（NandFlash版本）/1786515049014-324925d2-4641-4eba-913c-02f1f3a55b22.png"></div>
+
+<!-- 这是一张图片，ocr 内容为： -->
+<div align="center"><img src="/images/配置/allwinner/T153 Panic后日志转储（NandFlash版本）/1786515078124-b7842cb6-0302-4288-8b46-a95d41979afe.png"></div>
+
+<!-- 这是一张图片，ocr 内容为： -->
+<div align="center"><img src="/images/配置/allwinner/T153 Panic后日志转储（NandFlash版本）/1786515102276-b0df3ccb-4d5d-425f-a5ff-c835e317f04d.png"></div>
+
+<h3 id="3-3-U-Boot-配置"><a href="#3-3-U-Boot-配置" class="headerlink" title="3.3 U-Boot 配置"></a>3.3 U-Boot 配置</h3><p>修改 <code>brandy/brandy-2.0/u-boot-bsp/configs/sun8iw22p1_t153_defconfig</code>:</p>
+<figure class="highlight latex"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">CONFIG<span class="built_in">_</span>AW<span class="built_in">_</span>SPINAND<span class="built_in">_</span>PSTORE<span class="built_in">_</span>MTD<span class="built_in">_</span>PART=y</span><br></pre></td></tr></table></figure>
+
+<p>u-boot 的 spinand 驱动同样需要创建 “pstore” 分区,保证 <strong>u-boot 与 kernel 的 NAND 分区布局一致</strong>(插入该分区会使后续 <code>sys</code> 等分区的偏移变化)。</p>
+<h3 id="3-3-编译与烧录"><a href="#3-3-编译与烧录" class="headerlink" title="3.3 编译与烧录"></a>3.3 编译与烧录</h3><figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">./build.sh &amp;&amp; ./build.sh pack   # 或按 SDK 现有流程编译</span><br></pre></td></tr></table></figure>
+
+<h2 id="4-验证"><a href="#4-验证" class="headerlink" title="4. 验证"></a>4. 验证</h2><h3 id="4-1-触发崩溃"><a href="#4-1-触发崩溃" class="headerlink" title="4.1 触发崩溃"></a>4.1 触发崩溃</h3><figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">echo c &gt; /proc/sysrq-trigger</span><br></pre></td></tr></table></figure>
+
+<p>触发后串口应能观察到 panic 写路径(调试版本会打印 <code>mtdpstore_panic_write: panic write off 0x...</code>)。</p>
+<h3 id="4-2-读取日志"><a href="#4-2-读取日志" class="headerlink" title="4.2 读取日志"></a>4.2 读取日志</h3><p>重启后:</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">mount -t pstore /dev/null /sys/fs/pstore</span><br><span class="line">ls /sys/fs/pstore/</span><br><span class="line"><span class="meta prompt_"># </span><span class="language-bash">期望: dmesg-ramoops-0 或类似文件</span></span><br><span class="line">cat /sys/fs/pstore/dmesg-ramoops-0</span><br></pre></td></tr></table></figure>
+
+<p>日志内容头部形如:</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Panic#1 Part1</span><br><span class="line">&lt;完整内核崩溃日志&gt;</span><br></pre></td></tr></table></figure>
+
+<h3 id="4-3-清除日志"><a href="#4-3-清除日志" class="headerlink" title="4.3 清除日志"></a>4.3 清除日志</h3><p>删除对应文件即删除日志(会触发 zone 擦除):</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">rm /sys/fs/pstore/dmesg-ramoops-0</span><br></pre></td></tr></table></figure>
+
+<h2 id="5-FAQ"><a href="#5-FAQ" class="headerlink" title="5. FAQ"></a>5. FAQ</h2><h3 id="5-1-console-pmsg-size-为-0-仅支持-kmsg"><a href="#5-1-console-pmsg-size-为-0-仅支持-kmsg" class="headerlink" title="5.1 console&#x2F;pmsg size 为 0:仅支持 kmsg"></a>5.1 console&#x2F;pmsg size 为 0:仅支持 kmsg</h3><p><strong>现象</strong>:注册日志中 <code>pmsg size : 0 Bytes</code>、<code>console size : 0 Bytes</code>,即使 defconfig 里开了 <code>CONFIG_PSTORE_CONSOLE=y</code> &#x2F; <code>CONFIG_PSTORE_PMSG=y</code>。</p>
+<p><strong>原因</strong>:驱动硬编码 <code>cxt-&gt;dev.flags = PSTORE_FLAGS_DMESG</code>(mtdpstore.c “just support dmesg right now”),<code>verify_size()</code> 按 flags 把其他后端清零;且 Kconfig 中 <code>AW_MTD_PSTORE_PMSG_SIZE</code> &#x2F; <code>AW_MTD_PSTORE_CONSOLE_SIZE</code> 默认也是 0。</p>
+<p><strong>结论</strong>:这是当前驱动的设计限制,不影响 kmsg 转储。若确需 console&#x2F;pmsg,需要修改驱动 flags 并给分区划分空间(512 KB 内重新分配 zone)。</p>
+<h3 id="5-2-调试辅助-查看-mtdpstore-详细日志"><a href="#5-2-调试辅助-查看-mtdpstore-详细日志" class="headerlink" title="5.2 调试辅助:查看 mtdpstore 详细日志"></a>5.2 调试辅助:查看 mtdpstore 详细日志</h3><p>驱动内大量使用 <code>dev_dbg</code>,默认不可见。调试期可在编译层面打开(仅调试用,勿提交):</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># bsp/drivers/mtd/Makefile</span></span><br><span class="line">CFLAGS_mtdpstore.o += -DDEBUG</span><br><span class="line"></span><br><span class="line"><span class="comment"># kernel/linux-5.10-rt/fs/pstore/Makefile</span></span><br><span class="line">KBUILD_CFLAGS += -DDEBUG</span><br></pre></td></tr></table></figure>
+
+<p>开启后启动日志会多出 “try to read off 0x…”、”mark zone N used&#x2F;unused” 等细节,panic 时能确认 <code>mtdpstore_panic_write: panic write off 0x... size ...</code> 是否被调用。</p>
+<h2 id="6-相关代码与配置位置"><a href="#6-相关代码与配置位置" class="headerlink" title="6. 相关代码与配置位置"></a>6. 相关代码与配置位置</h2><table>
+<thead>
+<tr>
+<th>内容</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>mtdpstore 驱动</td>
+<td><code>bsp/drivers/mtd/mtdpstore.c</code></td>
+</tr>
+<tr>
+<td>pstore_zone 核心</td>
+<td><code>kernel/linux-5.10-rt/fs/pstore/zone.c</code></td>
+</tr>
+<tr>
+<td>pstore 平台层</td>
+<td><code>kernel/linux-5.10-rt/fs/pstore/platform.c</code></td>
+</tr>
+<tr>
+<td>spinand panic 写</td>
+<td><code>bsp/drivers/mtd/awnand/spinand/sunxi-core.c</code>(<code>aw_spinand_panic_write</code>)</td>
+</tr>
+<tr>
+<td>spinand pstore 配置</td>
+<td><code>bsp/drivers/mtd/awnand/spinand/Kconfig</code></td>
+</tr>
+<tr>
+<td>内核 defconfig</td>
+<td><code>device/config/chips/t153/configs/demo_nand/linux-5.10-rt/buildroot_linux_defconfig</code></td>
+</tr>
+<tr>
+<td>u-boot defconfig</td>
+<td><code>brandy/brandy-2.0/u-boot-bsp/configs/sun8iw22p1_t153_defconfig</code></td>
+</tr>
+<tr>
+<td>u-boot 分区表</td>
+<td><code>brandy/brandy-2.0/u-boot-bsp/drivers/mtd/awnand/sunxi-ubi.c</code></td>
+</tr>
+</tbody></table>
+<h2 id="7-限制与注意事项"><a href="#7-限制与注意事项" class="headerlink" title="7. 限制与注意事项"></a>7. 限制与注意事项</h2><ul>
+<li><strong>仅支持 kmsg</strong>:console &#x2F; pmsg &#x2F; ftrace 未启用(见 5.3)。</li>
+<li><strong>分区由驱动创建,勿在 sys_partition.fex 中重复定义</strong>,两者偏移不一致会互相干扰。</li>
+<li><strong>kmsg_size 必须满足</strong>:4096 对齐、≤ 擦除块大小、能被写粒度整除,且分区 ≥ 2 × kmsg_size(注册时会校验)。</li>
+<li><strong>NAND 坏块</strong>:panic 写路径使用启动时建立的坏块表(<code>badmap</code>),panic 前未探测到的坏块可能导致本次写失败,属正常损耗风险。</li>
+<li><strong>崩溃恢复</strong>:若 <code>panic_timeout</code> 配置了自动重启,应保证重启前有足够时间完成 panic 写(64 KB 单 zone 轮询写,耗时取决于 SPI 控制器与 NAND 速度)。</li>
+<li><strong>切勿与 <strong><code>CONFIG_AW_CRASHDUMP</code></strong> 同时使用</strong>(见 5.1)。</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/pstore/" rel="tag"># pstore</a>
+              <a href="/tags/NandFlash/" rel="tag"># NandFlash</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/08/09/%E9%85%8D%E7%BD%AE/allwinner/T153%20Panic%E5%90%8E%E6%97%A5%E5%BF%97%E8%BD%AC%E5%82%A8%EF%BC%88eMMC%E7%89%88%E6%9C%AC%EF%BC%89/" rel="prev" title="T153 - Panic后日志转储（eMMC版本）">
+                  <i class="fa fa-angle-left"></i> T153 - Panic后日志转储（eMMC版本）
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/" rel="next" title="T153 - 支持 A7 裸核运行裸机程序">
+                  T153 - 支持 A7 裸核运行裸机程序 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="一图流：panic → coredump → gdb 全链路">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="T153 - A7裸核coredump">
+<meta property="og:url" content="http://example.com/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="一图流：panic → coredump → gdb 全链路">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-08-31T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T13:15:33.188Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="AMP">
+<meta property="article:tag" content="Allwinner">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="T153">
+<meta property="article:tag" content="coredump">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="http://example.com/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/","path":"2026/09/01/调试/allwinner/T153 A7裸核coredump/","title":"T153 - A7裸核coredump"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>T153 - A7裸核coredump | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E5%9B%BE%E6%B5%81%EF%BC%9Apanic-%E2%86%92-coredump-%E2%86%92-gdb-%E5%85%A8%E9%93%BE%E8%B7%AF"><span class="nav-number">1.</span> <span class="nav-text">一图流：panic → coredump → gdb 全链路</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%A3%B8%E6%9C%BA%E4%BE%A7"><span class="nav-number">2.</span> <span class="nav-text">裸机侧</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BC%82%E5%B8%B8%E5%A4%84%E7%90%86%E5%B0%BE%E9%83%A8%E7%9A%84%E4%B8%89%E6%AD%A5%E6%9B%B2"><span class="nav-number">2.1.</span> <span class="nav-text">异常处理尾部的三步曲</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%A3%B8%E6%A0%B8-crash-mailbox-%E7%BB%84%E4%BB%B6"><span class="nav-number">2.2.</span> <span class="nav-text">裸核 crash-mailbox 组件</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#Linux-%E4%BE%A7"><span class="nav-number">3.</span> <span class="nav-text">Linux 侧</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#crash-subdev"><span class="nav-number">3.1.</span> <span class="nav-text">crash subdev</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#dts-%E5%8F%98%E5%8C%96"><span class="nav-number">3.2.</span> <span class="nav-text">dts 变化</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#dump-%E7%9A%84%E8%8C%83%E5%9B%B4%E4%B8%8E%E5%8E%BB%E5%90%91"><span class="nav-number">3.3.</span> <span class="nav-text">dump 的范围与去向</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#defconfig-%E5%8F%98%E5%8C%96%EF%BC%88eMMC-nand-%E4%B8%A4%E4%BB%BD%E5%90%8C%E6%AD%A5%EF%BC%89"><span class="nav-number">3.4.</span> <span class="nav-text">defconfig 变化（eMMC &#x2F; nand 两份同步）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%85%B3%E6%A0%B8%E6%8F%A1%E6%89%8B%E9%97%AD%E7%8E%AF%EF%BC%88%E4%B8%BA%E4%BD%95%E8%A6%81-SGI%EF%BC%89"><span class="nav-number">3.5.</span> <span class="nav-text">关核握手闭环（为何要 SGI）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%96%E5%9B%9E-coredump-%E5%B9%B6%E7%94%A8-gdb-%E5%88%86%E6%9E%90"><span class="nav-number">4.</span> <span class="nav-text">取回 coredump 并用 gdb 分析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AF%84%E4%BC%B0%E6%9D%BF%E4%B8%8A"><span class="nav-number">4.1.</span> <span class="nav-text">评估板上</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#SDK-%E4%B8%8A%EF%BC%9A%E6%8B%BC%E6%8E%A5-ELF-gdb-%E5%88%86%E6%9E%90"><span class="nav-number">4.2.</span> <span class="nav-text">SDK 上：拼接 ELF + gdb 分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BF%85%E9%A1%BB%E6%8F%90%E9%86%92%EF%BC%9A0x4E050000-0x4E800000-%E4%B8%8D%E6%98%AF%E5%86%99%E6%AD%BB%E7%9A%84%E5%B8%B8%E9%87%8F"><span class="nav-number">4.3.</span> <span class="nav-text">必须提醒：0x4E050000 0x4E800000 不是写死的常量</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="T153 - A7裸核coredump | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          T153 - A7裸核coredump
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-09-01 00:00:00" itemprop="dateCreated datePublished" datetime="2026-09-01T00:00:00+08:00">2026-09-01</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:15:33" itemprop="dateModified" datetime="2026-12-14T21:15:33+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E8%B0%83%E8%AF%95/" itemprop="url" rel="index"><span itemprop="name">调试</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>1.3k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>5 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="一图流：panic-→-coredump-→-gdb-全链路"><a href="#一图流：panic-→-coredump-→-gdb-全链路" class="headerlink" title="一图流：panic → coredump → gdb 全链路"></a>一图流：panic → coredump → gdb 全链路</h2><span id="more"></span>
+
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">CPU2 裸机 (amp_arm_bare.bin)                         Linux (CPU0/1)</span><br><span class="line">─────────────────────────────                        ─────────────────────────────</span><br><span class="line">panic_test / 真实异常 (data abort)</span><br><span class="line">  → trap entry → xport_V7a_Dump_Excep_Status()</span><br><span class="line">      ① 打印现场寄存器（UART5）</span><br><span class="line">      ② ARMV7_FLUSH_CACHE_ALL()        ← D-cache 写回 DRAM</span><br><span class="line">      ③ cpsie i                        ← 开 IRQ，等待 SGI 关核握手</span><br><span class="line">      ④ crash_report_to_mailbox()</span><br><span class="line">         msgbox → 对端 core0, ch1,       ──────►   sunxi_rproc_crash subdev</span><br><span class="line">         magic 0xDEADA7BA                          (mbox &quot;arm-crashdump&quot; = msgbox_core0 chn5)</span><br><span class="line">                                                   ⑤ rproc_report_crash(FATAL_ERROR)</span><br><span class="line">                                                   ⑥ rproc_coredump(): 按 dump segment</span><br><span class="line">                                                      (0x44200000, 2MB) ioremap 读出，</span><br><span class="line">                                                      生成 ELF32 core</span><br><span class="line">                                                   ⑦ dev_coredumpv() →</span><br><span class="line">                                                      /sys/class/devcoredump/devcd*/data</span><br><span class="line">                                                   ⑧ recovery → sunxi_rproc_arm_stop():</span><br><span class="line">                                                      发 SGI 10 → 裸机 poweroff_handler()</span><br><span class="line">                                                      → PSCI CPU_OFF 关核 → 重新拉起固件</span><br><span class="line">                                                      （未设 recovery_disabled，自动重启）</span><br><span class="line">  ⑤&#x27; SGI(10) 到达 → poweroff_handler()</span><br><span class="line">      → gicv2_disable_used_irqs()</span><br><span class="line">      → smccc_smc_cpu_off()</span><br></pre></td></tr></table></figure>
+
+<p>产物在板上是 <strong>devcoredump 里的 ELF core 文件</strong>；取回 SDK 后经 <code>elfedit.sh</code> 拼接、<code>gdb_baremetal.py</code> 分析，即可拿到调用栈、栈内容、全局变量崩溃时刻的值。</p>
+<h2 id="裸机侧"><a href="#裸机侧" class="headerlink" title="裸机侧"></a>裸机侧</h2><h3 id="异常处理尾部的三步曲"><a href="#异常处理尾部的三步曲" class="headerlink" title="异常处理尾部的三步曲"></a>异常处理尾部的三步曲</h3><p><code>xport_V7a_Dump_Excep_Status()</code> 在原有的寄存器打印 &#x2F; panic CLI 之后追加：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">extern</span> <span class="type">void</span> <span class="title function_">ARMV7_FLUSH_CACHE_ALL</span><span class="params">(<span class="type">void</span>)</span>;</span><br><span class="line">ARMV7_FLUSH_CACHE_ALL();          <span class="comment">/* ① 先 flush D-cache：保证 DRAM 里是最新数据，</span></span><br><span class="line"><span class="comment">                                     Linux 侧 coredump 读到的才不是陈旧内容 */</span></span><br><span class="line"></span><br><span class="line">__asm__ __volatile__(<span class="string">&quot;cpsie i&quot;</span> ::: <span class="string">&quot;memory&quot;</span>);   <span class="comment">/* ② 再开 IRQ：</span></span><br><span class="line"><span class="comment">                                     Linux 侧 sunxi_rproc_arm_stop() 会发 SGI CPU_OFF_IRQ(10)，</span></span><br><span class="line"><span class="comment">                                     只有开了 IRQ，poweroff_handler() 才能收到并</span></span><br><span class="line"><span class="comment">                                     smccc_smc_cpu_off() 主动关核 */</span></span><br><span class="line"></span><br><span class="line">crash_report_to_mailbox();        <span class="comment">/* ③ 发 0xDEADA7BA 通知 Linux（组件开关保护）*/</span></span><br></pre></td></tr></table></figure>
+
+<p>代码里 <code>#else</code> 分支是另一种做法（<code>smccc_smc_cpu_off()</code> 立即自杀），当前用 <code>#if 1</code> 走”等 Linux 驱动关核”的路线。原注释强调的顺序约束：<strong>必须先 flush cache 再开中断</strong>，否则关核前未写回的 cache 数据会丢；开中断后本核停在 trap entry 的 <code>while(1)</code>（ABT 模式），IRQ 到达则在 IRQ 栈上嵌套处理。</p>
+<h3 id="裸核-crash-mailbox-组件"><a href="#裸核-crash-mailbox-组件" class="headerlink" title="裸核 crash-mailbox 组件"></a>裸核 crash-mailbox 组件</h3><p>在 <SDK>&#x2F;rtos&#x2F;lichee&#x2F;baremetal&#x2F;components&#x2F;crash-mailbox ：</p>
+<ul>
+<li>通道：<code>hal_msgbox_alloc_channel(&amp;edp, MSGBOX_REMOTE_CORE0, read_ch=1, write_ch=1)</code> —— 对端是 core0（Linux），通道 1；对应 dts 侧 <code>mboxes = &lt;&amp;msgbox_core0 5&gt;</code>（注释 “core2 chn1”），<code>mbox-names</code> 为 <code>arm-crashdump</code>。</li>
+<li><code>crash_report_to_mailbox()</code>：发送 4 字节 magic。</li>
+<li>附带 shell 命令 <code>crash_mailbox_test</code>：不触发 panic 也能单测整条上报链路（建议先跑它验证链路通，再做 panic 实验）。</li>
+<li><code>main.c</code> 新增 <code>panic_test</code> shell 命令：<code>*(int *)0xFFFFFFFF = 0x1</code> → data abort，用于人为触发整个 coredump 流程。</li>
+</ul>
+<h2 id="Linux-侧"><a href="#Linux-侧" class="headerlink" title="Linux 侧"></a>Linux 侧</h2><h3 id="crash-subdev"><a href="#crash-subdev" class="headerlink" title="crash subdev"></a>crash subdev</h3><p>在 sunxi_rproc_crash.c 实现中：</p>
+<ul>
+<li>probe 时按名字申请 mbox 通道 <code>&quot;arm-crashdump&quot;</code>；</li>
+<li><code>rx_callback</code> 校验 magic 后调用 <code>rproc_report_crash(rproc, RPROC_FATAL_ERROR)</code>，把后续一切交给内核 remoteproc 框架。</li>
+</ul>
+<h3 id="dts-变化"><a href="#dts-变化" class="headerlink" title="dts 变化"></a>dts 变化</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">mboxes = &lt;&amp;msgbox_core0 4&gt;, &lt;&amp;msgbox_core0 5&gt;;</span><br><span class="line">mbox-names = &quot;arm-kick&quot;, &quot;arm-crashdump&quot;;   /* 新增 crash 通道 */</span><br><span class="line">...</span><br><span class="line">coredump;                                    /* 新增：开启 rproc coredump */</span><br></pre></td></tr></table></figure>
+
+<p><code>coredump</code> 属性在 sunxi_rproc.c:1494 里对应 <code>rproc-&gt;dump_conf = RPROC_COREDUMP_ENABLED</code>。</p>
+<h3 id="dump-的范围与去向"><a href="#dump-的范围与去向" class="headerlink" title="dump 的范围与去向"></a>dump 的范围与去向</h3><ul>
+<li><strong>dump segment 来自 <strong><code>memory-region</code></strong> 引用的保留内存</strong>（sunxi_rproc.c:817，<code>vdev0buffer</code> 除外）。本提交时点 <code>memory-region = &lt;&amp;arm_baremetal_reserved&gt;</code>，即<strong>唯一一段 dump 范围 &#x3D; 0x44200000 起 2MB</strong> —— 这正是后文 <code>elfedit.sh</code> 传 <code>0x44200000 0x44400000</code> 的来源；</li>
+<li><code>rproc_coredump()</code>（kernel 5.10 remoteproc_coredump.c:230）按 segment 生成 <strong>ELF32 ET_CORE</strong>（<code>e_entry = bootaddr</code>），经 <code>dev_coredumpv()</code> 送到用户态；</li>
+<li>板上落点：<code>/sys/class/devcoredump/devcd*/data</code>。注意： devcoredump 框架<strong>约 5 分钟后自动释放</strong>，crash 后要尽快取走；读完可 <code>echo 1 &gt; .../disabled</code> 主动清掉。</li>
+</ul>
+<h3 id="defconfig-变化（eMMC-nand-两份同步）"><a href="#defconfig-变化（eMMC-nand-两份同步）" class="headerlink" title="defconfig 变化（eMMC &#x2F; nand 两份同步）"></a>defconfig 变化（eMMC &#x2F; nand 两份同步）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">+ CONFIG_AW_RPROC_SUBDEV=y                # 子设备框架（crash subdev 依赖它）</span><br><span class="line">+ CONFIG_AW_RPROC_SUBDEV_CRASH_MAILBOX=y  # crash mailbox subdev</span><br><span class="line">- 去掉 &quot;# CONFIG_ALLOW_DEV_COREDUMP is not set&quot;   # 放开设 coredump（dev_coredump 需要）</span><br></pre></td></tr></table></figure>
+
+<p>另有顺手裁剪（推测为抵消新增代码体积）：eMMC 版去掉 <code>CONFIG_USB_ROLE_SWITCH</code>，nand 版去掉 <code>CONFIG_KALLSYMS_ALL</code>。</p>
+<h3 id="关核握手闭环（为何要-SGI）"><a href="#关核握手闭环（为何要-SGI）" class="headerlink" title="关核握手闭环（为何要 SGI）"></a>关核握手闭环（为何要 SGI）</h3><p><code>sunxi_rproc_arm_stop()</code>（sunxi_rproc_arm_boot.c:361）：<code>check_os_online()</code> 确认核还活着 → <code>send_sgi_to_amp_os(cfg, 1, CPU_OFF_IRQ)</code> 发 <strong>SGI 10</strong> → 裸机侧 <code>poweroff_handler()</code>（<code>main.c</code> 中 <code>poweroff_service_init()</code> 注册，irqnum 0xA）执行 <code>gicv2_disable_used_irqs()</code> + <code>smccc_smc_cpu_off()</code> 优雅关核。这就是 vector.c 里必须 <code>cpsie i</code> 的原因：<strong>崩溃核不开中断，永远收不到 Linux 让它关核的 SGI</strong>，stop 流程会等超时。</p>
+<h2 id="取回-coredump-并用-gdb-分析"><a href="#取回-coredump-并用-gdb-分析" class="headerlink" title="取回 coredump 并用 gdb 分析"></a>取回 coredump 并用 gdb 分析</h2><h3 id="评估板上"><a href="#评估板上" class="headerlink" title="评估板上"></a>评估板上</h3><ol>
+<li>正常启动裸核（<code>echo start &gt; /sys/class/remoteproc/remoteproc1/state</code>）；</li>
+<li>（可选）在裸机先跑 <code>crash_mailbox_test</code> 验证上报链路；</li>
+<li>在裸机 UART5 shell 里执行 <code>panic_test</code>；</li>
+<li>Linux 侧会收到 crash 并生成 dump，取走数据文件：</li>
+</ol>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">cp /sys/class/devcoredump/devcd*/data  /你自己的保存路径</span><br><span class="line">echo 1 &gt; /sys/class/devcoredump/devcd*/disabled</span><br></pre></td></tr></table></figure>
+
+<ol start="5">
+<li>把该文件传回 SDK（下文示例放在 <code>rtos/data</code>）。</li>
+</ol>
+<h3 id="SDK-上：拼接-ELF-gdb-分析"><a href="#SDK-上：拼接-ELF-gdb-分析" class="headerlink" title="SDK 上：拼接 ELF + gdb 分析"></a>SDK 上：拼接 ELF + gdb 分析</h3><figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">SDK_PATH=$(pwd)</span><br><span class="line">cd rtos/tools/tool/rv_coredump_debug &amp;&amp; \</span><br><span class="line">./elfedit.sh $SDK_PATH/rtos/lichee/baremetal/out/t153/demo/image/t153_demo.elf \</span><br><span class="line"><span class="meta prompt_">$</span><span class="language-bash">SDK_PATH/rtos/data 0x4E050000 0x4E800000 /tmp/t153_a7bare_fix.elf</span></span><br><span class="line">gdb -q /tmp/t153_a7bare_fix.elf -ex &quot;source ../gdb_baremetal.py&quot;</span><br></pre></td></tr></table></figure>
+
+<p>两条命令分别做什么：</p>
+<ol>
+<li><code>elfedit.sh</code>（复用 E907 的 rv_coredump_debug 工具）：<ul>
+<li>先用 <code>gdb -c &lt;coredump&gt; --batch -ex &quot;dump binary memory xxx.mem &lt;start&gt; &lt;end&gt;&quot;</code> 从 core 文件里抽出 <code>[start, end)</code> 的原始内存；</li>
+<li>再用 <code>rv_elfedit</code> 把这段内存按地址<strong>拼接进原始 <strong><code>t153_demo.elf</code></strong> 的对应段</strong>，生成 <code>/tmp/t153_a7bare_fix.elf</code> —— 它同时具备”符号表 + 崩溃时刻的内存现场（.data&#x2F;.bss&#x2F;.stack）”。</li>
+</ul>
+</li>
+<li><code>gdb_baremetal.py</code> 在 gdb 里注入两个命令：</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>bt_bare</code></td>
+<td>自动扫 <code>.stack</code> 段重建调用链（A7 软栈帧：<code>[fp]=lr, [fp-4]=prev_fp</code>），按 r11 帧链聚合去重，<code>#0</code> &#x3D; 最新调用（崩溃点），链尾 &#x3D; 入口</td>
+</tr>
+<tr>
+<td><code>bt_bare &lt;fp&gt;</code></td>
+<td>手动从指定栈帧指针沿帧链回溯（自动模式失败时兜底）</td>
+</tr>
+<tr>
+<td><code>stack [n]</code></td>
+<td>查看栈内容（默认 24 个字）并标出 <code>.stack</code> 区间</td>
+</tr>
+<tr>
+<td><code>p &lt;变量&gt;</code> &#x2F; <code>p/x &lt;变量&gt;</code></td>
+<td>拼接后的 ELF 里全局变量就是崩溃时刻的值，直接打印即可</td>
+</tr>
+</tbody></table>
+<h3 id="必须提醒：0x4E050000-0x4E800000-不是写死的常量"><a href="#必须提醒：0x4E050000-0x4E800000-不是写死的常量" class="headerlink" title="必须提醒：0x4E050000 0x4E800000 不是写死的常量"></a>必须提醒：<code>0x4E050000 0x4E800000</code> 不是写死的常量</h3><p>这两个参数是<strong>裸机实际运行窗口 <strong><code>[RAM 起始, 起始+长度)</code>，必须与</strong>实际运行环境</strong>对应，否则 gdb 抽内存抽错地址、<code>rv_elfedit</code> 拼错段，回溯出来全是乱码或直接失败。</p>
+<p>查法 —— 看 rtos&#x2F;lichee&#x2F;baremetal&#x2F;projects&#x2F;t153&#x2F;demo&#x2F;sun8iw22p1_t153_demo_defconfig：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">CONFIG_RAM_START_ADDRESS = 起始地址        → elfedit.sh 第 3 个参数</span><br><span class="line">CONFIG_RAM_START_ADDRESS + CONFIG_RAM_LENGTH = 结束地址 → 第 4 个参数</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>该窗口同时要与 dts 里 <code>arm_baremetal_reserved</code>（<code>memory-region</code>，即 coredump dump segment）一致——三处（defconfig &#x2F; dts &#x2F; elfedit 参数）说的必须是同一块内存。</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Allwinner/" rel="tag"># Allwinner</a>
+              <a href="/tags/T153/" rel="tag"># T153</a>
+              <a href="/tags/AMP/" rel="tag"># AMP</a>
+              <a href="/tags/coredump/" rel="tag"># coredump</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/" rel="prev" title="T153 - 支持 A7 裸核运行裸机程序">
+                  <i class="fa fa-angle-left"></i> T153 - 支持 A7 裸核运行裸机程序
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" rel="next" title="深入解析 Linux RPMSG 框架：AMP 架构下的核间通信">
+                  深入解析 Linux RPMSG 框架：AMP 架构下的核间通信 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

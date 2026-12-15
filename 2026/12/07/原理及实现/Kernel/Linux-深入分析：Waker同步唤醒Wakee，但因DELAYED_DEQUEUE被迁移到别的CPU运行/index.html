@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="事件起因在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息： 12345678910[RFC PATCH V2 1&#x2F;3] sched&#x2F;fair:">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行">
+<meta property="og:url" content="http://example.com/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="事件起因在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息： 12345678910[RFC PATCH V2 1&#x2F;3] sched&#x2F;fair:">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-0.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-1.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-2.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-3.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-4.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-5.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-6.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-7.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-8.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-9.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-10.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-11.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-12.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-13.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-14.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-15.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-16.png">
+<meta property="article:published_time" content="2026-12-06T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T16:00:00.000Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="schedule">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90-Waker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee/burn-1000-sleep-10000-0.png">
+
+
+<link rel="canonical" href="http://example.com/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/","path":"2026/12/07/原理及实现/Kernel/Linux-深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行/","title":"Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E4%BA%8B%E4%BB%B6%E8%B5%B7%E5%9B%A0"><span class="nav-number">1.</span> <span class="nav-text">事件起因</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E4%BA%B2%E8%87%AA%E5%A4%8D%E7%8E%B0"><span class="nav-number">2.</span> <span class="nav-text">亲自复现</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%A4%8D%E7%8E%B0%E6%B5%8B%E8%AF%95"><span class="nav-number">2.1.</span> <span class="nav-text">复现测试</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%97%AE%E9%A2%98%E5%AE%9A%E4%BD%8D"><span class="nav-number">3.</span> <span class="nav-text">问题定位</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8C%BF%E5%90%8D%E7%AE%A1%E9%81%93%E7%9A%84%E8%AF%BB%E8%80%85%E5%92%8C%E5%86%99%E8%80%85%E4%B9%8B%E9%97%B4%E7%9A%84%E5%90%8C%E6%AD%A5"><span class="nav-number">3.1.</span> <span class="nav-text">匿名管道的读者和写者之间的同步</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A0%B9%E6%8D%AE%E5%A4%8D%E7%8E%B0%E5%9C%BA%E6%99%AF%E8%B5%B0try-to-wake-up"><span class="nav-number">3.2.</span> <span class="nav-text">根据复现场景走try_to_wake_up()</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%97%AE%E9%A2%98%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.</span> <span class="nav-text">问题修复</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%B1%87%E6%80%BB"><span class="nav-number">5.</span> <span class="nav-text">汇总</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%97%AE%E9%A2%98%E6%89%A9%E5%B1%95%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%B0%83%E6%95%B4delay-sleeper%E7%9A%84burn%E6%88%96sleep%E8%AE%A1%E6%97%B6%E5%90%8E%EF%BC%8C%E5%A4%8D%E7%8E%B0%E7%BB%93%E6%9E%9C%E5%B7%AE%E5%BC%82%E5%A4%A7%EF%BC%9F"><span class="nav-number">6.</span> <span class="nav-text">问题扩展，为什么调整delay_sleeper的burn或sleep计时后，复现结果差异大？</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%A4%8D%E7%8E%B0%E5%9C%BA%E6%99%AF%E6%B5%81%E7%A8%8B%E8%AE%B2%E8%A7%A3"><span class="nav-number">6.1.</span> <span class="nav-text">复现场景流程讲解</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-12-07 00:00:00" itemprop="dateCreated datePublished" datetime="2026-12-07T00:00:00+08:00">2026-12-07</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>8.6k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>31 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">[RFC PATCH V2 1/3] sched/fair: Fixup-wake_up_sync-vs-DELAYED_DEQUEUE</span><br><span class="line"></span><br><span class="line">Delayed dequeued feature keeps a sleeping task enqueued until its</span><br><span class="line">lag has elapsed. As a result, it stays also visible in rq-&gt;nr_running.</span><br><span class="line">So when in wake_affine_idle(), we should use the real running-tasks</span><br><span class="line">in rq to check whether we should place the wake-up task to</span><br><span class="line">current cpu.</span><br><span class="line">On the other hand, add a helper function to return the nr-delayed.</span><br><span class="line"></span><br><span class="line">Fixes: 152e11f6df29 (&quot;sched/fair: Implement delayed dequeue&quot;)</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>完整信息在本仓库的 thread.md</p>
+</blockquote>
+<span id="more"></span>
+
+<p>随后，在对应的线程邮件中，Tianchen Ding 在 2025-03-19 的 thread 里报告：打开 <code>DELAY_DEQUEUE</code> 后，<br><code>lmbench lat_ctx</code> 出现回归（越小越好）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Intel SPR 192 CPUs:   DELAY_DEQUEUE 9.71 ｜ NO_DELAY_DEQUEUE 4.02 ｜ DELAY_DEQUEUE + fix 3.86</span><br><span class="line">aarch64 128 CPUs:     DELAY_DEQUEUE 14.82 ｜ NO_DELAY_DEQUEUE 5.62 ｜ DELAY_DEQUEUE + fix 4.66</span><br></pre></td></tr></table></figure>
+
+<p>伴随的计数器变化：<code>nr_wakeups_migrate</code>、<code>nr_wakeups_remote</code>、<code>nr_wakeups_affine</code>、<br><code>nr_wakeups_affine_attempts</code> 升高，<code>nr_wakeups_local</code> 降低；CPU migrations 增加 100 倍以上。<br>报告人的判断是：这个 benchmark 希望 waker 和 wakee 留在同一个 CPU，但某个 wake-affinity<br>判断没有把“延迟出队”的任务排除掉。</p>
+<p>最终维护者仅接纳了这组补丁的 patch1 。</p>
+<h1 id="亲自复现"><a href="#亲自复现" class="headerlink" title="亲自复现"></a>亲自复现</h1><p>基于以上事件起因，现在需要复现 Tianchen Ding 报告的情况，才能知晓具体的问题所在。</p>
+<h2 id="复现测试"><a href="#复现测试" class="headerlink" title="复现测试"></a>复现测试</h2><p>本文档所涉及的源码和配置都在这个仓库：<a target="_blank" rel="noopener" href="https://github.com/HAOYZ886/linux-repro-wake-affine-delayed-dequeue">https://github.com/HAOYZ886/linux-repro-wake-affine-delayed-dequeue</a></p>
+<p>实验环境：qemu-X86 + Linux-6.14.0-g676e8cf70cb0（配置单在本仓库的 linux&#x2F;.config ）</p>
+<p>本次复现需要两个应用程序 <code>sync_wakeup_bench</code> 和 <code>delay_sleeper</code> ，作用：</p>
+<ul>
+<li><code>sync_wakeup_bench</code> ：父进程 fork 子进程，父进程固定在 CPU2 ，子进程可在 CPU2 和 CPU3 运行。使用匿名管道，父进程写，子进程读，用于触发 wake_up_sync 机制。在正式测试时，子进程必须先在 CPU3 运行，且读管道，但因管道为空导致陷入睡眠；而父进程一直在等待，直到子进程转到在 CPU3 运行后，写管道，完成后通过 wake_up_sync 机制唤醒子进程。唤醒完成后就查看子进程是否在 CPU2（即与 Waker 同一个 CPU ），是则 local 计数增加，否则 remote 计数增加。</li>
+<li><code>delay_sleeper</code> ：在指定的 CPU 进行忙等待一段时间，随后定时睡眠。</li>
+</ul>
+<p>这两个应用程序是相辅相成的，先运行 <code>delay_sleeper</code> ，且指定在 CPU2 运行，随后运行 <code>sync_wakeup_bench</code> ，然后查看运行结果。</p>
+<blockquote>
+<p>注意：<code>sync_wakeup_bench</code> 和 <code>delay_sleeper</code> 的调度策略都为 SCHED_NORMAL ，nice 值一致。</p>
+</blockquote>
+<p>在该仓库的目录 repro&#x2F; 中找到对应的可执行文件，在 QMEU-X86 + Linux-6.14.0-g676e8cf70cb0 中运行。</p>
+<blockquote>
+<p>也可以在该仓库中找到同名的 .c 源码 ，使用命令编译 <code>gcc -O2 -static -pthread -o ...</code> 。</p>
+</blockquote>
+<p>另外，在本仓库中有 repro&#x2F;trace.sh ，可一键执行，运行多种场景来观测。把 <code>sync_wakeup_bench</code> 和 <code>delay_sleeper</code> 放在与 trace.sh 同一个目录，然后直接运行 <code>./trace.sh</code> 即可。<br><code>trace.sh</code> 还有让环境测试更加稳定的必要机制，在运行 <code>sync_wakeup_bench</code> 和 <code>delay_sleeper</code> 的同时，做了以下动作：</p>
+<ul>
+<li>把除了 CPU2 和 CPU3 ，其它核都运行 2 个 任务 <code>while :; do :; done</code> ，目的是把调度域 root_domain 强行压成 <code>overutilized</code>，绕过 EAS，直奔 wake_affine() 。</li>
+<li>在 CPU3 运行一个 nice19 的 Fair 任务 <code>while :; do :; done</code> ，目的是防止 newidle_balance 把 <code>sync_wakeup_bench</code> 子进程 Pull 到 CPU3 运行。</li>
+</ul>
+<p>还有，在本仓库的 repro&#x2F;out ，内有多种运行结果，本文档会根据这些结果进行解读。</p>
+<p>在仓库的 repro&#x2F;trace.sh ，指定 <code>delay_sleeper</code> 运行在 CPU2 ，忙等待 1ms ，计时睡眠 10ms ，即：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">./delay_sleeper 2 1000 10000</span><br></pre></td></tr></table></figure>
+
+<p>执行完成 <code>trace.sh</code> 后，运行结果已经在仓库 repro&#x2F;out&#x2F;out-bad-burn-1000-sleep-10000&#x2F; 。分别打开在该目录内的 on-nosleeper-1.bench 、off-sleeper-1.bench 和 on-sleeper-1.bench 。<br>先看 on-nosleeper-1.bench 的结果（未运行 <code>delay_sleeper</code> ，但开启 <code>DELAY_DEQUEUE</code> ）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 <span class="built_in">local</span>=9999 remote=1 local_pct=100.0 p50_us=16.4 p99_us=17.2 max_us=975.8</span><br></pre></td></tr></table></figure>
+<p>由此可知 Waker 和 Wakee 都在 CPU2 运行。</p>
+<p>然后看 off-sleeper-1.bench 的结果（关闭了 <code>DELAY_DEQUEUE</code> 后测试的记录）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 <span class="built_in">local</span>=9867 remote=133 local_pct=98.7 p50_us=14.4 p99_us=976.6 max_us=988.9</span><br></pre></td></tr></table></figure>
+
+<p>最后看 on-sleeper-1.bench 的结果（开启了 <code>DELAY_DEQUEUE</code> 后测试的记录）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 <span class="built_in">local</span>=9481 remote=519 local_pct=94.8 p50_us=14.9 p99_us=976.7 max_us=986.9</span><br></pre></td></tr></table></figure>
+<p>主要看 local_pct 项，由此可知关闭 <code>DELAY_DEQUEUE</code> 后的 local% 比开启后的高 3.9% 。</p>
+<ul>
+<li>结合 off-sleeper-2.bench 和 off-sleeper-3.bench 的 local_pct 项，其 off-sleeper 的 local% 均值是 98.7% ；</li>
+<li>结合 on-sleeper-2.bench 和 on-sleeper-3.bench 的 local_pct 项，其 on-sleeper 的 local% 均值约等于 92.6% ；</li>
+</ul>
+<p>off-sleeper 和 on-sleeper 的均值之差为 6.1% 。</p>
+<h1 id="问题定位"><a href="#问题定位" class="headerlink" title="问题定位"></a>问题定位</h1><h2 id="匿名管道的读者和写者之间的同步"><a href="#匿名管道的读者和写者之间的同步" class="headerlink" title="匿名管道的读者和写者之间的同步"></a>匿名管道的读者和写者之间的同步</h2><p><code>sync_wakeup_bench</code> 的父进程与子进程使用匿名管道通信，父进程等子进程转到 CPU3 运行，并且因读管道而陷入睡眠（管道为空）之后，向管道写入数据，并唤醒子进程。<br>先看子进程的读管道操作，其核心函数是 anon_pipe_read() ，以下仅贴出相关的代码执行路径和睡眠操作：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">ssize_t</span></span><br><span class="line"><span class="title function_">anon_pipe_read</span><span class="params">(<span class="keyword">struct</span> kiocb *iocb, <span class="keyword">struct</span> iov_iter *to)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">size_t</span> total_len = iov_iter_count(to);</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">file</span> *<span class="title">filp</span> =</span> iocb-&gt;ki_filp;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">pipe_inode_info</span> *<span class="title">pipe</span> =</span> filp-&gt;private_data;</span><br><span class="line">	...</span><br><span class="line">	<span class="type">ssize_t</span> ret;</span><br><span class="line"></span><br><span class="line">	<span class="comment">/* Null read succeeds. */</span></span><br><span class="line">	<span class="keyword">if</span> (unlikely(total_len == <span class="number">0</span>))</span><br><span class="line">		<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	ret = <span class="number">0</span>;</span><br><span class="line">	mutex_lock(&amp;pipe-&gt;mutex);</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">for</span> (;;) &#123;</span><br><span class="line">		<span class="comment">/* Read -&gt;head with a barrier vs post_one_notification() */</span></span><br><span class="line">		<span class="type">unsigned</span> <span class="type">int</span> head = smp_load_acquire(&amp;pipe-&gt;head);</span><br><span class="line">		<span class="type">unsigned</span> <span class="type">int</span> tail = pipe-&gt;tail;</span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_WATCH_QUEUE</span></span><br><span class="line">		...</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line"></span><br><span class="line">		<span class="keyword">if</span> (!pipe_empty(head, tail)) &#123;</span><br><span class="line">			<span class="comment">/* 读管道操作 */</span></span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line">	</span><br><span class="line">		<span class="comment">/* 默认会指定睡眠等待 Writer 往管道写数据 */</span></span><br><span class="line">		<span class="keyword">if</span> ((filp-&gt;f_flags &amp; O_NONBLOCK) ||</span><br><span class="line">		    (iocb-&gt;ki_flags &amp; IOCB_NOWAIT)) &#123;</span><br><span class="line">			ret = -EAGAIN;</span><br><span class="line">			<span class="keyword">break</span>;</span><br><span class="line">		&#125;</span><br><span class="line">		mutex_unlock(&amp;pipe-&gt;mutex);</span><br><span class="line">		<span class="comment">/*</span></span><br><span class="line"><span class="comment">		 * We only get here if we didn&#x27;t actually read anything.</span></span><br><span class="line"><span class="comment">		 * ...</span></span><br><span class="line"><span class="comment">		 */</span></span><br><span class="line">		<span class="keyword">if</span> (wait_event_interruptible_exclusive(pipe-&gt;rd_wait, pipe_readable(pipe)) &lt; <span class="number">0</span>)</span><br><span class="line">			<span class="keyword">return</span> -ERESTARTSYS;</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line">		mutex_lock(&amp;pipe-&gt;mutex);</span><br><span class="line">	&#125;</span><br><span class="line">	...</span><br><span class="line">	mutex_unlock(&amp;pipe-&gt;mutex);</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">return</span> ret;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>宏 wait_event_interruptible_exclusive() 的核心是 ___wait_event() ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">define</span> __wait_event_interruptible_exclusive(wq, condition)			\</span></span><br><span class="line"><span class="meta">	___wait_event(wq, condition, TASK_INTERRUPTIBLE, 1, 0,			\</span></span><br><span class="line"><span class="meta">		      schedule())</span></span><br></pre></td></tr></table></figure>
+<p>以下是 ___wait_event() 的实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">define</span> ___wait_event(wq_head, condition, state, exclusive, ret, cmd)		\</span></span><br><span class="line"><span class="meta">(&#123;										\</span></span><br><span class="line"><span class="meta">	__label__ __out;							\</span></span><br><span class="line"><span class="meta">	struct wait_queue_entry __wq_entry;					\</span></span><br><span class="line"><span class="meta">	long __ret = ret;	<span class="comment">/* explicit shadow */</span>				\</span></span><br><span class="line"><span class="meta">										\</span></span><br><span class="line"><span class="meta">	init_wait_entry(&amp;__wq_entry, exclusive ? WQ_FLAG_EXCLUSIVE : 0);	\</span></span><br><span class="line"><span class="meta">	for (;;) &#123;								\</span></span><br><span class="line"><span class="meta">		long __int = prepare_to_wait_event(&amp;wq_head, &amp;__wq_entry, state);\</span></span><br><span class="line"><span class="meta">										\</span></span><br><span class="line"><span class="meta">		<span class="keyword">if</span> (condition)							\</span></span><br><span class="line"><span class="meta">			break;							\</span></span><br><span class="line"><span class="meta">										\</span></span><br><span class="line"><span class="meta">		<span class="keyword">if</span> (___wait_is_interruptible(state) &amp;&amp; __int) &#123;			\</span></span><br><span class="line"><span class="meta">			__ret = __int;						\</span></span><br><span class="line"><span class="meta">			goto __out;						\</span></span><br><span class="line"><span class="meta">		&#125;								\</span></span><br><span class="line"><span class="meta">										\</span></span><br><span class="line"><span class="meta">		cmd;								\</span></span><br><span class="line"><span class="meta">										\</span></span><br><span class="line"><span class="meta">		<span class="keyword">if</span> (condition)							\</span></span><br><span class="line"><span class="meta">			break;							\</span></span><br><span class="line"><span class="meta">	&#125;									\</span></span><br><span class="line"><span class="meta">	finish_wait(&amp;wq_head, &amp;__wq_entry);					\</span></span><br><span class="line"><span class="meta">__out:	__ret;									\</span></span><br><span class="line"><span class="meta">&#125;)</span></span><br></pre></td></tr></table></figure>
+<p>其中 init_wait_entry() 的实现是，注意 flags 参数已为 <code>WQ_FLAG_EXCLUSIVE</code> ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">void</span> <span class="title function_">init_wait_entry</span><span class="params">(<span class="keyword">struct</span> wait_queue_entry *wq_entry, <span class="type">int</span> flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	wq_entry-&gt;flags = flags;</span><br><span class="line">	wq_entry-&gt;private = current;</span><br><span class="line">	wq_entry-&gt;func = autoremove_wake_function;</span><br><span class="line">	INIT_LIST_HEAD(&amp;wq_entry-&gt;entry);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<hr>
+<p>父进程的写管道操作，其核心函数是 anon_pipe_read() ，以下仅贴出相关的代码执行路径和睡眠操作：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">ssize_t</span></span><br><span class="line"><span class="title function_">anon_pipe_write</span><span class="params">(<span class="keyword">struct</span> kiocb *iocb, <span class="keyword">struct</span> iov_iter *from)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">file</span> *<span class="title">filp</span> =</span> iocb-&gt;ki_filp;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">pipe_inode_info</span> *<span class="title">pipe</span> =</span> filp-&gt;private_data;</span><br><span class="line">	<span class="type">unsigned</span> <span class="type">int</span> head;</span><br><span class="line">	<span class="type">ssize_t</span> ret = <span class="number">0</span>;</span><br><span class="line">	<span class="type">size_t</span> total_len = iov_iter_count(from);</span><br><span class="line">	<span class="type">ssize_t</span> chars;</span><br><span class="line">	<span class="type">bool</span> was_empty = <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	<span class="comment">/* Null write succeeds. */</span></span><br><span class="line">	<span class="keyword">if</span> (unlikely(total_len == <span class="number">0</span>))</span><br><span class="line">		<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	mutex_lock(&amp;pipe-&gt;mutex);</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	head = pipe-&gt;head;</span><br><span class="line">	was_empty = pipe_empty(head, pipe-&gt;tail);</span><br><span class="line">	chars = total_len &amp; (PAGE_SIZE<span class="number">-1</span>);</span><br><span class="line">	<span class="keyword">if</span> (chars &amp;&amp; !was_empty) &#123;</span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">for</span> (;;) &#123;</span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		head = pipe-&gt;head;</span><br><span class="line">		<span class="keyword">if</span> (!pipe_full(head, pipe-&gt;tail, pipe-&gt;max_usage)) &#123;</span><br><span class="line">			<span class="comment">/* 写管道操作 */</span></span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		mutex_unlock(&amp;pipe-&gt;mutex);</span><br><span class="line">		<span class="keyword">if</span> (was_empty)</span><br><span class="line">			wake_up_interruptible_sync_poll(&amp;pipe-&gt;rd_wait, EPOLLIN | EPOLLRDNORM);</span><br><span class="line">		...</span><br><span class="line">		mutex_lock(&amp;pipe-&gt;mutex);</span><br><span class="line">		was_empty = pipe_is_empty(pipe);</span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line">out:</span><br><span class="line">	...</span><br><span class="line">	mutex_unlock(&amp;pipe-&gt;mutex);</span><br><span class="line"></span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * If we do do a wakeup event, we do a &#x27;sync&#x27; wakeup, because we</span></span><br><span class="line"><span class="comment">	 * want the reader to start processing things asap, rather than</span></span><br><span class="line"><span class="comment">	 * leave the data pending.</span></span><br><span class="line"><span class="comment">	 * ...</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	<span class="keyword">if</span> (was_empty || pipe-&gt;poll_usage)</span><br><span class="line">		wake_up_interruptible_sync_poll(&amp;pipe-&gt;rd_wait, EPOLLIN | EPOLLRDNORM);</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">return</span> ret;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>以下是 wake_up_interruptible_sync_poll() 的实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">define</span> wake_up_interruptible_sync_poll(x, m)					\</span></span><br><span class="line"><span class="meta">	__wake_up_sync_key((x), TASK_INTERRUPTIBLE, poll_to_key(m))</span></span><br><span class="line"></span><br><span class="line"><span class="type">void</span> __wake_up_sync_key(<span class="keyword">struct</span> wait_queue_head *wq_head, <span class="type">unsigned</span> <span class="type">int</span> mode,</span><br><span class="line">			<span class="type">void</span> *key)</span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	__wake_up_common_lock(wq_head, mode, <span class="number">1</span>, WF_SYNC, key);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>注意 __wake_up_common_lock() 的实参 <code>WF_SYNC</code> ，已说明是可在 Waker 所在的 CPU 唤醒并运行。以下是 __wake_up_common_lock() 的实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span> __wake_up_common_lock(<span class="keyword">struct</span> wait_queue_head *wq_head, <span class="type">unsigned</span> <span class="type">int</span> mode,</span><br><span class="line">			<span class="type">int</span> nr_exclusive, <span class="type">int</span> wake_flags, <span class="type">void</span> *key)</span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">unsigned</span> <span class="type">long</span> flags;</span><br><span class="line">	<span class="type">int</span> remaining;</span><br><span class="line"></span><br><span class="line">	spin_lock_irqsave(&amp;wq_head-&gt;lock, flags);</span><br><span class="line">	remaining = __wake_up_common(wq_head, mode, nr_exclusive, wake_flags,</span><br><span class="line">			key);</span><br><span class="line">	spin_unlock_irqrestore(&amp;wq_head-&gt;lock, flags);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> nr_exclusive - remaining;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>以下是 __wake_up_common() 的实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span> __wake_up_common(<span class="keyword">struct</span> wait_queue_head *wq_head, <span class="type">unsigned</span> <span class="type">int</span> mode,</span><br><span class="line">			<span class="type">int</span> nr_exclusive, <span class="type">int</span> wake_flags, <span class="type">void</span> *key)</span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">wait_queue_entry_t</span> *curr, *next;</span><br><span class="line"></span><br><span class="line">	lockdep_assert_held(&amp;wq_head-&gt;lock);</span><br><span class="line"></span><br><span class="line">	curr = list_first_entry(&amp;wq_head-&gt;head, <span class="type">wait_queue_entry_t</span>, entry);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (&amp;curr-&gt;entry == &amp;wq_head-&gt;head)</span><br><span class="line">		<span class="keyword">return</span> nr_exclusive;</span><br><span class="line"></span><br><span class="line">	list_for_each_entry_safe_from(curr, next, &amp;wq_head-&gt;head, entry) &#123;</span><br><span class="line">		<span class="type">unsigned</span> flags = curr-&gt;flags;</span><br><span class="line">		<span class="type">int</span> ret;</span><br><span class="line"></span><br><span class="line">		ret = curr-&gt;func(curr, mode, wake_flags, key);</span><br><span class="line">		<span class="keyword">if</span> (ret &lt; <span class="number">0</span>)</span><br><span class="line">			<span class="keyword">break</span>;</span><br><span class="line">		<span class="keyword">if</span> (ret &amp;&amp; (flags &amp; WQ_FLAG_EXCLUSIVE) &amp;&amp; !--nr_exclusive)</span><br><span class="line">			<span class="keyword">break</span>;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> nr_exclusive;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>curr-&gt;func()</code> 对应 autoremove_wake_function() ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">autoremove_wake_function</span><span class="params">(<span class="keyword">struct</span> wait_queue_entry *wq_entry, <span class="type">unsigned</span> mode, <span class="type">int</span> sync, <span class="type">void</span> *key)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">int</span> ret = default_wake_function(wq_entry, mode, sync, key);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (ret)</span><br><span class="line">		list_del_init_careful(&amp;wq_entry-&gt;entry);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> ret;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>default_wake_function() 的实现如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">default_wake_function</span><span class="params">(<span class="type">wait_queue_entry_t</span> *curr, <span class="type">unsigned</span> mode, <span class="type">int</span> wake_flags,</span></span><br><span class="line"><span class="params">			  <span class="type">void</span> *key)</span></span><br><span class="line">&#123;</span><br><span class="line">	WARN_ON_ONCE(wake_flags &amp; ~(WF_SYNC|WF_CURRENT_CPU));</span><br><span class="line">	<span class="keyword">return</span> try_to_wake_up(curr-&gt;private, mode, wake_flags);</span><br><span class="line">&#125;</span><br><span class="line">EXPORT_SYMBOL(default_wake_function);</span><br></pre></td></tr></table></figure>
+
+<h2 id="根据复现场景走try-to-wake-up"><a href="#根据复现场景走try-to-wake-up" class="headerlink" title="根据复现场景走try_to_wake_up()"></a>根据复现场景走try_to_wake_up()</h2><p>try_to_wake_up() 按当前的执行路径，则：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">try_to_wake_up</span><span class="params">(<span class="keyword">struct</span> task_struct *p, <span class="type">unsigned</span> <span class="type">int</span> state, <span class="type">int</span> wake_flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	guard(preempt)();</span><br><span class="line">	<span class="type">int</span> cpu, success = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	wake_flags |= WF_TTWU;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	scoped_guard (raw_spinlock_irqsave, &amp;p-&gt;pi_lock) &#123;</span><br><span class="line">		smp_mb__after_spinlock();</span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		trace_sched_waking(p);</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_SMP</span></span><br><span class="line">		</span><br><span class="line">		smp_acquire__after_ctrl_dep();</span><br><span class="line"></span><br><span class="line">		WRITE_ONCE(p-&gt;__state, TASK_WAKING);</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		cpu = select_task_rq(p, p-&gt;wake_cpu, &amp;wake_flags);</span><br><span class="line">		<span class="keyword">if</span> (task_cpu(p) != cpu) &#123;</span><br><span class="line">			...</span><br><span class="line"></span><br><span class="line">			wake_flags |= WF_MIGRATED;</span><br><span class="line">			psi_ttwu_dequeue(p);</span><br><span class="line">			set_task_cpu(p, cpu);</span><br><span class="line">		&#125;</span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line">		cpu = task_cpu(p);</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span> <span class="comment">/* CONFIG_SMP */</span></span></span><br><span class="line"></span><br><span class="line">		ttwu_queue(p, cpu, wake_flags);</span><br><span class="line">	&#125;</span><br><span class="line">out:</span><br><span class="line">	<span class="keyword">if</span> (success)</span><br><span class="line">		ttwu_stat(p, task_cpu(p), wake_flags);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> success;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>把目光专注在 select_task_rq() ，该函数的功能是给 wakee 找到目标 CPU 来作为唤醒目的地：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span></span><br><span class="line"><span class="type">int</span> <span class="title function_">select_task_rq</span><span class="params">(<span class="keyword">struct</span> task_struct *p, <span class="type">int</span> cpu, <span class="type">int</span> *wake_flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	lockdep_assert_held(&amp;p-&gt;pi_lock);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (p-&gt;nr_cpus_allowed &gt; <span class="number">1</span> &amp;&amp; !is_migration_disabled(p)) &#123;</span><br><span class="line">		cpu = p-&gt;sched_class-&gt;select_task_rq(p, cpu, *wake_flags);</span><br><span class="line">		*wake_flags |= WF_RQ_SELECTED;</span><br><span class="line">	&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> cpu;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>子进程的调度策略为 SCHED_NORMAL ，所以回调 <code>-&gt;select_task_rq()</code> 是 select_task_rq_fair() ，仅列出相关的执行路径：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span></span><br><span class="line"><span class="title function_">select_task_rq_fair</span><span class="params">(<span class="keyword">struct</span> task_struct *p, <span class="type">int</span> prev_cpu, <span class="type">int</span> wake_flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">int</span> sync = (wake_flags &amp; WF_SYNC) &amp;&amp; !(current-&gt;flags &amp; PF_EXITING);</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_domain</span> *<span class="title">tmp</span>, *<span class="title">sd</span> =</span> <span class="literal">NULL</span>;</span><br><span class="line">	<span class="type">int</span> cpu = smp_processor_id();</span><br><span class="line">	<span class="type">int</span> new_cpu = prev_cpu;</span><br><span class="line">	<span class="type">int</span> want_affine = <span class="number">0</span>;</span><br><span class="line">	<span class="comment">/* SD_flags and WF_flags share the first nibble */</span></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * required for stable -&gt;cpus_allowed</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	lockdep_assert_held(&amp;p-&gt;pi_lock);</span><br><span class="line">	<span class="keyword">if</span> (wake_flags &amp; WF_TTWU) &#123;</span><br><span class="line">		record_wakee(p);</span><br><span class="line"></span><br><span class="line">		<span class="comment">/* 跳过该条件判断，因为 trace.sh 内的机制让它一直不成立 */</span></span><br><span class="line">		<span class="keyword">if</span> (!is_rd_overutilized(this_rq()-&gt;rd)) &#123;</span><br><span class="line">			...</span><br><span class="line">		&#125;</span><br><span class="line">	</span><br><span class="line">		want_affine = !wake_wide(p) &amp;&amp; cpumask_test_cpu(cpu, p-&gt;cpus_ptr);</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	rcu_read_lock();</span><br><span class="line">	for_each_domain(cpu, tmp) &#123;</span><br><span class="line">		<span class="comment">/*</span></span><br><span class="line"><span class="comment">		 * If both &#x27;cpu&#x27; and &#x27;prev_cpu&#x27; are part of this domain,</span></span><br><span class="line"><span class="comment">		 * cpu is a valid SD_WAKE_AFFINE target.</span></span><br><span class="line"><span class="comment">		 */</span></span><br><span class="line">		<span class="keyword">if</span> (want_affine &amp;&amp; (tmp-&gt;flags &amp; SD_WAKE_AFFINE) &amp;&amp;</span><br><span class="line">		    cpumask_test_cpu(prev_cpu, sched_domain_span(tmp))) &#123;</span><br><span class="line">			<span class="keyword">if</span> (cpu != prev_cpu)</span><br><span class="line">				new_cpu = wake_affine(tmp, p, cpu, prev_cpu, sync);</span><br><span class="line"></span><br><span class="line">			sd = <span class="literal">NULL</span>; <span class="comment">/* Prefer wake_affine over balance flags */</span></span><br><span class="line">			<span class="keyword">break</span>;</span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	... <span class="keyword">else</span> <span class="keyword">if</span> (wake_flags &amp; WF_TTWU) &#123; <span class="comment">/* XXX always ? */</span></span><br><span class="line">		<span class="comment">/* Fast path */</span></span><br><span class="line">		new_cpu = select_idle_sibling(p, prev_cpu, new_cpu);</span><br><span class="line">	&#125;</span><br><span class="line">	rcu_read_unlock();</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> new_cpu;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>根据复现情况，该函数的核心是 wake_affine() 。想执行该函数需要满足以下条件：</p>
+<ol>
+<li>与缓存亲和性和负载均衡之间权衡有关，运行 Waker 的 CPU ，其对应的 LLC 域（Last-Level Cache），其逻辑 CPU 数量能容纳 Waker&#x2F;Wakee 活跃交互的频率（对应 wake_wide() ）。</li>
+<li>运行 Waker 的 CPU 是 Wakee 的可运行 CPU 的位图内。</li>
+<li>运行 Waker 的 CPU 所在的调度域，允许 Wakee 唤醒在运行 Waker 的 CPU 。即调度域的 <code>-&gt;flags</code> 含有 <code>SD_WAKE_AFFINE</code> 。</li>
+<li>运行 Waker 的 CPU 所在的调度域，其内部也含有 Wakee 睡眠前执行的 CPU 。</li>
+<li>Wakee 睡眠前执行的 CPU ，目前还不是运行 Waker 的 CPU 。</li>
+</ol>
+<blockquote>
+<p>wake_wide() 依赖于 record_wakee() 和 LLC 域的逻辑 CPU 数量。</p>
+<ul>
+<li>LLC &#x3D; Last Level Cache（末级缓存），即 CPU 核心在访问主存（DRAM）之前的最后一层片上共享缓存。具体是哪一级缓存，取决于硬件微架构。比如带 L3 Cache 主流 x86 桌面 CPU ，LLC 通常是 L3 Cache ；比如 ARM 4 小核 + 2 大核的 SoC ，各自共享独立 L2 Cache ，无 L3 Cache ，LLC 是 L2 Cache ，且数量有 2 个。总得来说就是：LLC 按“缓存层级”划边界，用“逻辑 CPU 数量”量大小。</li>
+<li>而 record_wakee() 记录 Waker 唤醒不同 Wakee 的频率，每唤醒不同的 Wakee（指的是与当前记录的 Wakee 不一样），<code>wakee_filp</code> 计数 +1 。</li>
+</ul>
+<p>在 wake_wide() ，如果 <strong>Waker</strong> 唤醒不同 Wakee 的频率，以及 <strong>Wakee</strong> 作为 Waker 唤醒不同的 Wakee 的频率很高，且<strong>唤醒频率较小</strong>的一方高于 LLC 域逻辑 CPU 数量，以及<strong>唤醒频率较大</strong>的一方高于 LLC 域逻辑 CPU 数量的倍数，即在同一个 LCC 域内存在大规模 M:N 唤醒关系，导致 LLC 域内的 CPU 负载压力加大，缓存竞争激烈，而其它 LLC 域 的 CPU 却很“清闲”，与负载均衡形成拉锯。<br>更多详细内容，可在本仓库的 wake-wide-and-llc.md 查看。</p>
+</blockquote>
+<p>结合复现例程的运行流程，来查看是否能满足调用 wake_affine() 的条件：<br>0. 环境：QEMU-X86 有 16 个 vCPU ，共用一个 L3 Cache ，仅有一个 LLC 域。</p>
+<ol>
+<li>在测试环境中，CPU2 和 CPU3 除系统线程和复现例程外无任何应用进程&#x2F;线程运行，所以 Waker 和 Wakee 的 <code>wakee_flip</code> 总是小于 LLC 域的逻辑 CPU 数量。条件满足。</li>
+<li>父进程 Waker 运行在 CPU2 ，子进程 Wakee 的可运行 CPU 的位图内含有 CPU2 。条件满足。</li>
+<li>CPU2 所在调度域的 <code>-&gt;flags</code> 含有 <code>SD_WAKE_AFFINE</code>（默认，且 QEMU-X86 配置不影响该标志）。</li>
+<li>CPU2 所在的调度域，其内部也含有 CPU3 。</li>
+<li>子进程睡眠前在 CPU3 运行，不是 CPU2 。</li>
+</ol>
+<p>然后看 wake_affine() 的实现，在目前的阶段中，着重看 wake_affine_idle() ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">wake_affine</span><span class="params">(<span class="keyword">struct</span> sched_domain *sd, <span class="keyword">struct</span> task_struct *p,</span></span><br><span class="line"><span class="params">		       <span class="type">int</span> this_cpu, <span class="type">int</span> prev_cpu, <span class="type">int</span> sync)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">int</span> target = nr_cpumask_bits;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (sched_feat(WA_IDLE))</span><br><span class="line">		target = wake_affine_idle(this_cpu, prev_cpu, sync);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (sched_feat(WA_WEIGHT) &amp;&amp; target == nr_cpumask_bits)</span><br><span class="line">		target = wake_affine_weight(sd, p, this_cpu, prev_cpu, sync);</span><br><span class="line"></span><br><span class="line">	schedstat_inc(p-&gt;stats.nr_wakeups_affine_attempts);</span><br><span class="line">	<span class="keyword">if</span> (target != this_cpu)</span><br><span class="line">		<span class="keyword">return</span> prev_cpu;</span><br><span class="line"></span><br><span class="line">	schedstat_inc(sd-&gt;ttwu_move_affine);</span><br><span class="line">	schedstat_inc(p-&gt;stats.nr_wakeups_affine);</span><br><span class="line">	<span class="keyword">return</span> target;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>以下是 wake_affine_idle() 的实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span></span><br><span class="line"><span class="title function_">wake_affine_idle</span><span class="params">(<span class="type">int</span> this_cpu, <span class="type">int</span> prev_cpu, <span class="type">int</span> sync)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * If this_cpu is idle, it implies the wakeup is from interrupt</span></span><br><span class="line"><span class="comment">	 * context. Only allow the move if cache is shared. Otherwise an</span></span><br><span class="line"><span class="comment">	 * interrupt intensive workload could force all tasks onto one</span></span><br><span class="line"><span class="comment">	 * node depending on the IO topology or IRQ affinity settings.</span></span><br><span class="line"><span class="comment">	 *</span></span><br><span class="line"><span class="comment">	 * If the prev_cpu is idle and cache affine then avoid a migration.</span></span><br><span class="line"><span class="comment">	 * There is no guarantee that the cache hot data from an interrupt</span></span><br><span class="line"><span class="comment">	 * is more important than cache hot data on the prev_cpu and from</span></span><br><span class="line"><span class="comment">	 * a cpufreq perspective, it&#x27;s better to have higher utilisation</span></span><br><span class="line"><span class="comment">	 * on one CPU.</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	<span class="keyword">if</span> (available_idle_cpu(this_cpu) &amp;&amp; cpus_share_cache(this_cpu, prev_cpu))</span><br><span class="line">		<span class="keyword">return</span> available_idle_cpu(prev_cpu) ? prev_cpu : this_cpu;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (sync &amp;&amp; cpu_rq(this_cpu)-&gt;nr_running == <span class="number">1</span>)</span><br><span class="line">		<span class="keyword">return</span> this_cpu;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (available_idle_cpu(prev_cpu))</span><br><span class="line">		<span class="keyword">return</span> prev_cpu;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> nr_cpumask_bits;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>现在结合复现例程来理解，<code>this_cpu</code> 对应 CPU2 ，该 CPU 并不处于 IDLE ，第一个条件判断跳过。到第二个条件判断，此时 <code>sync</code> 为 True ，假设：</p>
+<ul>
+<li>在运行 <code>sync_wakeup_bench</code> 前，并没有执行 <code>delay_sleeper</code> ，则在测试过程中，该条件判断极大概率成立，让子进程在 CPU2 运行，结果参考 on-nosleeper-1.bench 。</li>
+<li>在运行 <code>sync_wakeup_bench</code> 前，执行 <code>delay_sleeper</code> 。<code>delay_sleeper</code> 陷入睡眠时，如果检测到它的 lag &lt; 0 ，即 entity_eligible() 返回 0 ，这时会根据 <code>DEQUEUE_DELAYED</code> 机制是否开启来决定后续的走向：<ul>
+<li>如果开启，把它继续留在就绪队列，直到 lag &gt;&#x3D; 0 时，才把它移出就绪队列。在该情景来说，<code>cpu_rq(this_cpu)-&gt;nr_running</code> 大于 1 ，不会让子进程在 CPU2 运行，结果参考 on-sleeper-1.bench 。</li>
+<li>如果关闭，把它从就绪队列移出。在该情景来说，<code>cpu_rq(this_cpu)-&gt;nr_running</code> 等于 1 的概率比开启 <code>DEQUEUE_DELAYED</code> 的情景大，让子进程在 CPU2 结果参考 off-sleeper-1.bench。</li>
+</ul>
+</li>
+</ul>
+<p>当然，CPU2 可能会有其它内核线程&#x2F;守护进程在就绪队列，这时第二个条件判断就不成立了。<br>最后轮到第三个条件判断，如果 CPU3 是空闲的，则子进程还是会在 CPU3 运行。但是在这次复现环境中，CPU3 一直在运行 nice19 忙循环等待任务，所以该条件判断仍不成立，则会调用 wake_affine_weight() 。<br>在 wake_affine_weight()，CPU2 扣掉 current_load 后仍带着 nice0（权重 1024）delayed_sleeper 的 <code>PELT load</code>，远高于 CPU3 上 nice19 任务的 <code>prev_eff_load</code> ，于是 wake_affine_weight() 返回 <code>nr_cpumask_bits</code> ，wake_affine() 才退回 prev_cpu（CPU3）。<br>最后调用 select_idle_sibling() ，在 CPU {2,3} 中找不到空闲核才保留该决定。</p>
+<p>通过以上推理可知，问题点是出自于第二个条件判断。 <code>delay_sleeper</code> 在计时睡眠时（可中断睡眠），调用 dequeue_entity() ，因为它的 lag &lt; 0 ，即队列运行的平均虚拟时间 V ，减去 <code>delay_sleeper</code> 的虚拟运行时间 vd ，其结果小于 0 。这表示已超出服务，则调用 set_delayed() ，设为 <code>sched_delayed</code> 为 True ，并且 <code>cfs_rq-&gt;h_nr_runnable--</code> ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">bool</span></span><br><span class="line"><span class="title function_">dequeue_entity</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *se, <span class="type">int</span> flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">bool</span> sleep = flags &amp; DEQUEUE_SLEEP;</span><br><span class="line">	<span class="type">int</span> action = UPDATE_TG;</span><br><span class="line"></span><br><span class="line">	update_curr(cfs_rq);</span><br><span class="line">	clear_buddies(cfs_rq, se);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (flags &amp; DEQUEUE_DELAYED) &#123;</span><br><span class="line">		WARN_ON_ONCE(!se-&gt;sched_delayed);</span><br><span class="line">	&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">		<span class="type">bool</span> delay = sleep;</span><br><span class="line">		<span class="comment">/*</span></span><br><span class="line"><span class="comment">		 * DELAY_DEQUEUE relies on spurious wakeups, special task</span></span><br><span class="line"><span class="comment">		 * states must not suffer spurious wakeups, excempt them.</span></span><br><span class="line"><span class="comment">		 */</span></span><br><span class="line">		<span class="keyword">if</span> (flags &amp; DEQUEUE_SPECIAL)</span><br><span class="line">			delay = <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">		WARN_ON_ONCE(delay &amp;&amp; se-&gt;sched_delayed);</span><br><span class="line"></span><br><span class="line">		<span class="keyword">if</span> (sched_feat(DELAY_DEQUEUE) &amp;&amp; delay &amp;&amp;</span><br><span class="line">		    !entity_eligible(cfs_rq, se)) &#123;</span><br><span class="line">			update_load_avg(cfs_rq, se, <span class="number">0</span>);</span><br><span class="line">			set_delayed(se);</span><br><span class="line">			<span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>按流程来说，该函数的主要调用者是 __schedule() ，后续会调用 fair.c 的 put_prev_entity() ，把它加入到 cfs 就绪队列的红黑树 <code>tasks_timeline</code> 。</p>
+<h1 id="问题修复"><a href="#问题修复" class="headerlink" title="问题修复"></a>问题修复</h1><p>所以说，注意到此时仍没有对 <code>cpu_rq(this_cpu)-&gt;nr_running</code> 和 <code>cfs_rq-&gt;h_nr_queued</code> 进行操作，但 cfs 的 <code>cfs_rq-&gt;h_nr_runnable</code> 递减了。把 <code>cfs_rq-&gt;h_nr_queued</code> 减去 <code>cfs_rq-&gt;h_nr_runnable</code> ，得出在 cfs 就绪队列的 delayed_sleep 任务的数量。把 <code>cpu_rq(this_cpu)-&gt;nr_running</code> 减去该数值，得出真正可调度的任务数量：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">unsigned</span> <span class="type">int</span> <span class="title function_">cfs_h_nr_delayed</span><span class="params">(<span class="keyword">struct</span> rq *rq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">return</span> (rq-&gt;cfs.h_nr_queued - rq-&gt;cfs.h_nr_runnable);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* wake_affine_idle() */</span></span><br><span class="line">-	<span class="keyword">if</span> (sync &amp;&amp; cpu_rq(this_cpu)-&gt;nr_running == <span class="number">1</span>)</span><br><span class="line">-		<span class="keyword">return</span> this_cpu;</span><br><span class="line">+	<span class="keyword">if</span> (sync) &#123;</span><br><span class="line">+		<span class="class"><span class="keyword">struct</span> <span class="title">rq</span> *<span class="title">rq</span> =</span> cpu_rq(this_cpu);</span><br><span class="line">+</span><br><span class="line">+		<span class="keyword">if</span> ((rq-&gt;nr_running - cfs_h_nr_delayed(rq)) == <span class="number">1</span>)</span><br><span class="line">+			<span class="keyword">return</span> this_cpu;</span><br><span class="line">+	&#125;</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>补丁文件在本仓库的：fix.patch 。</p>
+</blockquote>
+<p>编译完成后重新测试，发现问题已修复，详情见本仓库的 repro&#x2F;out&#x2F;out-bad-fix-burn-1000-sleep-10000 记录。<br>on-sleeper-1.bench ：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 <span class="built_in">local</span>=9868 remote=132 local_pct=98.7 p50_us=21.0 p99_us=974.0 max_us=997.7</span><br></pre></td></tr></table></figure>
+
+<p>off-sleeper-1.bench ：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 <span class="built_in">local</span>=9863 remote=137 local_pct=98.6 p50_us=16.1 p99_us=971.3 max_us=990.8</span><br></pre></td></tr></table></figure>
+
+<h1 id="汇总"><a href="#汇总" class="headerlink" title="汇总"></a>汇总</h1><p>根据原始 ftrace 数据做一个汇总，数据来源于：</p>
+<blockquote>
+<p>原始 ftrace 文件过大，使用 <code>zstd</code> 命令压缩，解压命令：<code>zstd -d xxx-trace.zst</code></p>
+</blockquote>
+<ul>
+<li>repro&#x2F;out&#x2F;out-bad-burn-1000-sleep-10000&#x2F;off-sleeper-1-trace</li>
+<li>repro&#x2F;out&#x2F;out-bad-burn-1000-sleep-10000&#x2F;on-sleeper-1-trace</li>
+<li>repro&#x2F;out&#x2F;out-bad-fix-burn-1000-sleep-10000&#x2F;on-sleeper-1-trace</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th align="left">实测指标（末尾 ~4.1s 窗口）</th>
+<th align="right">坏树 off-sleeper-1</th>
+<th align="right">坏树 on-sleeper-1（未修）</th>
+<th align="right">坏树+patch on-sleeper-1（已修）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">delayed_sleeper 触发 de_ret ret&#x3D;-1 次数</td>
+<td align="right">0</td>
+<td align="right">54（全由 pick_task_fair 补摘）</td>
+<td align="right">71（全由 pick_task_fair 补摘）</td>
+</tr>
+<tr>
+<td align="left">延迟窗口时长（中位数 &#x2F; 最大）</td>
+<td align="right">N&#x2F;A</td>
+<td align="right">2581 µs &#x2F; 2993 µs</td>
+<td align="right">599 µs &#x2F; 1493 µs（缩短 4.3×）</td>
+</tr>
+<tr>
+<td align="left">窗口内 child sched_wakeup（CPU2 &#x2F; CPU3）</td>
+<td align="right">N&#x2F;A</td>
+<td align="right">0 &#x2F; 158（100% 远端）</td>
+<td align="right">141 &#x2F; 0（100% 本地）</td>
+</tr>
+<tr>
+<td align="left">窗口外 child sched_wakeup（CPU2 &#x2F; CPU3）</td>
+<td align="right">3972 &#x2F; 50（1.24% 远端）</td>
+<td align="right">3920 &#x2F; 53（1.33% 远端）</td>
+<td align="right">3816 &#x2F; 50（1.29% 远端）</td>
+</tr>
+</tbody></table>
+<p>这组同 buffer 数据（如坏树 <code>on-sleeper-1-trace</code> 的 52.094106..52.096686、修后 <code>on-sleeper-1-trace</code> 的 65.133127..65.133190）直接锁死了“延迟窗口 ↔ 100% 远端迁移 ↔ 修复后窗口仍在但 100% 回到本地”的因果链。</p>
+<h1 id="问题扩展，为什么调整delay-sleeper的burn或sleep计时后，复现结果差异大？"><a href="#问题扩展，为什么调整delay-sleeper的burn或sleep计时后，复现结果差异大？" class="headerlink" title="问题扩展，为什么调整delay_sleeper的burn或sleep计时后，复现结果差异大？"></a>问题扩展，为什么调整delay_sleeper的burn或sleep计时后，复现结果差异大？</h1><p>有没有想过，为什么设 delay_sleeper 的参数 burn 为 1ms ，sleep 为 10ms 就能复现出问题？<br>做了大量的实验，其结果都在本仓库的 repro&#x2F;out ，并把数据整理为表格：</p>
+<table>
+<thead>
+<tr>
+<th>实验目录 &#x2F; 运行</th>
+<th align="right"><code>burn / sleep</code> (µs)</th>
+<th align="right"><code>off-sleeper</code> 1&#x2F;2&#x2F;3 (均值)</th>
+<th align="right"><code>on-sleeper</code> 1&#x2F;2&#x2F;3 (均值)</th>
+<th align="right"><code>on − off</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>out-bad-burn-10000-sleep-10000</code> <strong>(run1)</strong></td>
+<td align="right">10000 &#x2F; 10000</td>
+<td align="right"><strong>71.9%</strong></td>
+<td align="right"><strong>70.0%</strong></td>
+<td align="right">−1.9pp</td>
+</tr>
+<tr>
+<td><code>out-bad-burn-10000-sleep-10000</code> <strong>(run2)</strong></td>
+<td align="right">10000 &#x2F; 10000</td>
+<td align="right"><strong>68.2%（塌陷！）</strong></td>
+<td align="right"><strong>71.3%（抬高！）</strong></td>
+<td align="right"><strong>+3.1pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-10000-sleep-10000</code> <strong>(run3)</strong></td>
+<td align="right">10000 &#x2F; 10000</td>
+<td align="right"><strong>69.6%</strong></td>
+<td align="right"><strong>70.2%</strong></td>
+<td align="right">+0.6pp</td>
+</tr>
+<tr>
+<td><code>out-good-burn-10000-sleep-10000</code></td>
+<td align="right">10000 &#x2F; 10000</td>
+<td align="right">73.2 &#x2F; 73.2 &#x2F; 73.2 (<strong>73.2%</strong>)</td>
+<td align="right">73.2 &#x2F; 73.3 &#x2F; 73.2 (<strong>73.2%</strong>)</td>
+<td align="right"><strong>0.0pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-10000-sleep-9500</code></td>
+<td align="right">10000 &#x2F; 9500</td>
+<td align="right">63.1 &#x2F; 63.1 &#x2F; 63.3 (<strong>63.2%</strong>)</td>
+<td align="right">60.5 &#x2F; 60.4 &#x2F; 60.5 (<strong>60.5%</strong>)</td>
+<td align="right"><strong>−2.7pp</strong></td>
+</tr>
+<tr>
+<td><code>out-good-burn-10000-sleep-9500</code></td>
+<td align="right">10000 &#x2F; 9500</td>
+<td align="right">63.1 &#x2F; 63.2 &#x2F; 63.1 (<strong>63.1%</strong>)</td>
+<td align="right">63.5 &#x2F; 63.5 &#x2F; 63.5 (<strong>63.5%</strong>)</td>
+<td align="right"><strong>+0.4pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-10000-sleep-9000</code></td>
+<td align="right">10000 &#x2F; 9000</td>
+<td align="right">76.0 &#x2F; 76.2 &#x2F; 76.3 (<strong>76.2%</strong>)</td>
+<td align="right">76.3 &#x2F; 76.6 &#x2F; 76.1 (<strong>76.3%</strong>)</td>
+<td align="right"><strong>+0.1pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-9000-sleep-10000</code></td>
+<td align="right">9000 &#x2F; 10000</td>
+<td align="right">74.5 &#x2F; 74.2 &#x2F; 74.5 (<strong>74.4%</strong>)</td>
+<td align="right">73.2 &#x2F; 73.2 &#x2F; 73.2 (<strong>73.2%</strong>)</td>
+<td align="right"><strong>−1.2pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-9500-sleep-10000</code> (run1&#x2F;3)</td>
+<td align="right">9500 &#x2F; 10000</td>
+<td align="right">72.1 &#x2F; 72.1 &#x2F; 72.2 (<strong>72.1%</strong>)</td>
+<td align="right">70.8 &#x2F; 70.4</td>
+<td align="right"><strong>−1.5pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-9500-sleep-10000</code> (<strong>run2</strong>)</td>
+<td align="right">9500 &#x2F; 10000</td>
+<td align="right">(同上 72.1%)</td>
+<td align="right"><strong>67.8%</strong></td>
+<td align="right"><strong>−4.3pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-1000-sleep-10000</code> (run1)</td>
+<td align="right">1000 &#x2F; 10000</td>
+<td align="right">98.7 &#x2F; 98.7 &#x2F; 98.7 (<strong>98.7%</strong>)</td>
+<td align="right">94.8%</td>
+<td align="right"><strong>−3.9pp</strong></td>
+</tr>
+<tr>
+<td><code>out-bad-burn-1000-sleep-10000</code> (run2&#x2F;3)</td>
+<td align="right">1000 &#x2F; 10000</td>
+<td align="right">(同上 98.7%)</td>
+<td align="right"><strong>91.8% &#x2F; 91.4%</strong></td>
+<td align="right"><strong>−6.9 &#x2F; −7.3pp</strong></td>
+</tr>
+</tbody></table>
+<p>为了能快速理解差异，让 AI LLM 根据捕获到的记录，抓出各个记录的特性，实现出一个 HTML 交互界面来辅助理解，该源码在本仓库的 ：delayed-dequeue-phase-sim.html 。</p>
+<p>在测试环境中，16 vCPU 对应的基础时间片为 2800us&#x3D;700us*(1 + ilog2(8))（其中 8 是 <code>min(num_online_cpus(), 8)</code> ，因为复现环境的 CPU 为 16 ，所以选最小）；1 ms 闹钟 tick ，但 <code>NO_HRTICK</code> ；nanosleep 弹性延迟 slack ≈ 55 µs 。</p>
+<h2 id="复现场景流程讲解"><a href="#复现场景流程讲解" class="headerlink" title="复现场景流程讲解"></a>复现场景流程讲解</h2><blockquote>
+<p>以下数据来自 delayed-dequeue-phase-sim.html 的模拟得来，和实际复现相比有细微差别。</p>
+</blockquote>
+<p>观察 delay_sleeper的 burn&#x3D;1000 和 sleep&#x3D;10000 的复现场景，先看 <code>delay_sleeper</code> 的工时存折：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-0.png"></div>
+
+<p>可以发现，当 <code>delay_sleeper</code> 睡眠前检测到本次的运行超工时了，就会进行 delayed_sleep 。<br>先看相对起始的情景，此时 CPU2 的 <code>cfs_rq</code> 、<code>delay_sleeper</code> 和 <code>sync_wakeup_bench waker</code>（父进程）的运行状态：</p>
+<blockquote>
+<p>由于该 HTML 界面是基于捕获的 trace 事件实现，且为了防止各变量的数值太大导致不方便理解，起始状态基于此时在系统中的相对状态。</p>
+</blockquote>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-1.png"></div>
+
+<p>在起始状态下，<code>sync_wakeup_bench waker</code> 正在运行，<code>delay_sleeper</code> 正在睡眠。而且注意它的 <code>vlag</code> ，这是它在睡眠前，调用 update_entity_lag() ，把剩余工时记录下来。</p>
+<p>当 <code>delay_sleeper</code> 睡眠计时已到，由 CPU2 来唤醒但运行它，此时的状态为：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-2.png"></div>
+
+<p>CPU2 调用 ttwu_do_activate() ，先给 <code>delay_sleeper</code> 更新 vruntime ，然后加入到就绪队列，见以下调用流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">ttwu_do_activate()</span><br><span class="line">  activate_task()</span><br><span class="line">    enqueue_task()</span><br><span class="line">      p-&gt;sched_class-&gt;enqueue_task() -&gt; enqueue_task_fair()</span><br><span class="line">        enqueue_entity()</span><br></pre></td></tr></table></figure>
+<p>见以下 enqueue_entity() ，仅列出相关的执行流程：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span></span><br><span class="line"><span class="title function_">enqueue_entity</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *se, <span class="type">int</span> flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">bool</span> curr = cfs_rq-&gt;curr == se;</span><br><span class="line"></span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * If we&#x27;re the current task, we must renormalise before calling</span></span><br><span class="line"><span class="comment">	 * update_curr().</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	<span class="keyword">if</span> (curr)</span><br><span class="line">		place_entity(cfs_rq, se, flags);</span><br><span class="line"></span><br><span class="line">	update_curr(cfs_rq);</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> (!curr)</span><br><span class="line">		place_entity(cfs_rq, se, flags);</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> (!curr)</span><br><span class="line">		__enqueue_entity(cfs_rq, se);</span><br><span class="line">	se-&gt;on_rq = <span class="number">1</span>;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<ol>
+<li><p>调用 update_curr() ，更新 <code>sync_wakeup_bench waker</code> 的 <code>vruntime</code> ，距上次 update_curr() ，现在已经跑了 124.4us 。随后调用 update_min_vruntime() ，由于此时 CPU2 仅有 <code>sync_wakeup_bench waker</code> ，所以 <code>cfs_rq-&gt;min_vruntime</code> 等于 <code>sync_wakeup_bench waker</code> 的 <code>vruntime</code> ，<code>cfs_rq-&gt;avg_vruntime</code> 等于 0 ，<code>cfs_rq-&gt;avg_load</code> 也等于 0 ，因为 CPU2 有且仅有一个任务，正在运行的任务已通过 __dequeue_entity() 从红黑树 tasks_timeline 移出。所以此时 CPU2 的平均虚拟运行时间 V &#x3D; <code>cfs_rq-&gt;min_vruntime</code> 。</p>
+</li>
+<li><p>调用 place_entity() ，给 <code>delay_sleeper</code> 更新 <code>vruntime</code> 和 <code>deadline</code> 。此更新操作根据此前保存的 <code>vlag</code> 作为<strong>下一个</strong> 的 <code>vlag&#39;</code> ，根据公式：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">vl_i = (W + w_i)*vl&#x27;_i / W` ，其中 vl&#x27;_i = vlag</span><br></pre></td></tr></table></figure>
+<p> 计算出当前的 <code>vlag</code> 。此时 <code>W=1024</code>，因为目前就绪队列只有 <code>sync_wakeup_bench waker</code> ；<code>w_i=1024</code> ，这是 <code>delay_sleeper</code> 的权重；<code>vl&#39;_i=2640us</code> ；根据公式得出：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">vl_i = 2048 * 2640 / 1024 = 5280us</span><br></pre></td></tr></table></figure>
+<p> 则 <code>delay_sleeper</code> 的 <code>vruntime</code> 等于：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">V - vl_i= 124.4 - 5280 = -5155.6us</span><br></pre></td></tr></table></figure>
+<p> <code>deadline</code> 等于：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">v_i + vslice = -5155.6 + 2800 = -2355.6us</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>注意，如果 <code>delay_sleeper</code> 的 <code>vlag</code> 为 0 ，则 <code>vruntime</code> 等于 <code>V</code> ，<code>deadline</code> 等于 <code>V + vslice</code> 。</p>
+</blockquote>
+</li>
+<li><p>调用 __enqueue_entity() ，把 <code>delay_sleeper</code> 加入到 CPU2 的 CFS 红黑树，更新 <code>cfs_rq-&gt;avg_vruntime</code> 为：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">key_i * w_i = (-5155.6-124.4) * 1024 = -5,406,720</span><br></pre></td></tr></table></figure>
+<p> 更新 <code>cfs_rq-&gt;avg_load</code> 为 1024 。则此时的 CPU2 平均虚拟运行时间 V 为：</p>
+ <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">Σ(v_i-v0)*w_i/Σw_i + v0 = (-5,406,720 + 0) / 2048 + 124.4 = -2640 + 124.4 = -2515.6 µs</span><br></pre></td></tr></table></figure></li>
+</ol>
+<blockquote>
+<p>关于在 place_entity() 的公式推演，以及为什么把 <code>vlag</code> 作为<strong>下一个</strong>的 <code>vlag&#39;</code> 见该函数的注释。这里我也讲一下我自己的见解。<br>加入一个任务 i 到 CFS 就绪队列，则队列的平均虚拟运行时间 V 要加上新任务的 v_i 和 w_i ，更新为 V’，即 <code>V&#39; = (Σw_j*v_j + w_i*v_i) / (W + w_i)</code> 。如果任务 i 的 v_i 比 V 很小（通常是进行了较长时间的睡眠），如果直接拿它的 v_i 更新，可能会瞬间拉低 V ，导致在队列中原本 <code>lag &gt; 0</code> 的任务瞬间不合格（无工时可用），相当于给 CFS 就绪队列重新洗牌了。所以说任务 i 的 v_i 必须重新赋值，且范围在 (-slice * 2) &lt;&#x3D; V &lt;&#x3D; (slice * 2) 。<br>既然任务 i 的 v_i 不可信，那么有什么可信？又该如何更新 v_i ？一个任务从就绪队列移出时，调用 update_entity_lag() 记录 <code>vlag</code> 。而 vlag 为 <code>vl_i = V - v_i &lt;=&gt; v_i = V - vl_i</code> ，把 <code>V - vl_i</code> 代入公式，则：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">V&#x27; = (Σw_j*v_j + w_i*(V-vl_i)) / (W + w_i)</span><br><span class="line">   = (W*V + w_i*V - w_i*vl_i) / (W + w_i)  --&gt;其中 W*V = Σw_j * Σw_j*v_j/Σw_j = Σw_j*v_j</span><br><span class="line">   = (V*(W + w_i) - w_i*l) / (W + w_i)</span><br><span class="line">   = V - w_i*vl_i / (W + w_i)</span><br></pre></td></tr></table></figure>
+<p>假设 <code>vl_i = 0</code> ，则 <code>V&#39; = V</code> ；假设 <code>vl_i &gt; 0</code> ，则 <code>V&#39; &lt; V</code> 。<br>如果 <code>vl_i = 0</code> ，那么任务 i 的 v_i 设为 V 。<br>如果 <code>vl_i &gt; 0</code> ，结合代码上下文和情景可知，V 是调用 update_curr() 后更新的结果，且此时队列只有一个任务并且正在运行中（运行<code>sync_wakeup_bench waker</code>）。而 vl_i 是之前的，又或者是基于别的 CFS 队列算出的差值，那么 vl_i 也需推进 vl’_i ：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">vl&#x27;_i = V&#x27; - v_i</span><br><span class="line">      = V - w_i*vl_i / (W + w_i) - (V - vl_i)</span><br><span class="line">      = vl_i - w_i*vl_i / (W + w_i)</span><br></pre></td></tr></table></figure>
+<p>从中可发现，vl’_i 总是小于 vl_i 。结合 place_entity() 的注释理解，为了入队前后 lag 守恒，防止唤醒任务的正&#x2F;负 lag 在并入加权平均时被稀释蒸发，vl_i 不能作为<strong>现在</strong>的 vl_i ，而是作为<strong>以后</strong>的 vl’_i ，使得计算出来的 vl_i 总是大于 vl’_i ：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">vl&#x27;_i = vl_i - w_i*vl_i / (W + w_i)</span><br><span class="line">      = ((W + w_i)*vl_i - w_i*vl_i) / (W + w_i)</span><br><span class="line"></span><br><span class="line">(W + w_i)*vl&#x27;_i = (W + w_i)*vl_i - w_i*vl_i</span><br><span class="line">                = W*vl_i</span><br><span class="line"></span><br><span class="line">vl_i = (W + w_i)*vl&#x27;_i / W</span><br></pre></td></tr></table></figure>
+<p>这个可以理解为是“贷款”+“假设”，依赖于 <code>vl&#39;_i = V - w_i*vl_i / (W + w_i) - (V - vl_i)</code> 的公式推演，预先在未来推演过去，就是先假设任务 i 已经通过 __enqueue_entity() 加入到就绪队列，把出队保存的 <code>se-&gt;vlag</code> 当作入队后的目标 vl’_i，反算出入队前要用来计算 <code>v_i = V - vl_i</code> 的膨胀值 vl_i 。<br>然后回到公式 <code>vl&#39;_i = V&#39; - v_i = V&#39; - (V - vl_i)</code> ，其中 <code>v_i = (V - vl_i)</code> 算出任务 i 的 v_i 。</p>
+</blockquote>
+<p>完成后回到 ttwu_do_activate() ，调用 wakeup_preempt() ，由于当前任务和 <code>delay_sleeper</code> 的 <code>sched_class</code> 都是 FAIR ，调用 <code>-&gt;wakeup_preempt()</code> ，对应 <code>check_preempt_wakeup_fair()</code> 。关键流程如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">check_preempt_wakeup_fair</span><span class="params">(<span class="keyword">struct</span> rq *rq, <span class="keyword">struct</span> task_struct *p, <span class="type">int</span> wake_flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_entity</span> *<span class="title">se</span> =</span> &amp;donor-&gt;se, *pse = &amp;p-&gt;se;</span><br><span class="line">	...</span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * If @p has become the most eligible task, force preemption.</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	<span class="keyword">if</span> (pick_eevdf(cfs_rq) == pse)</span><br><span class="line">		<span class="keyword">goto</span> preempt;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line"></span><br><span class="line">preempt:</span><br><span class="line">	resched_curr_lazy(rq);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>调用 pick_eevdf() 返回的就是 <code>delay_sleeper</code> ，原因是 <code>delay_sleeper</code> 的大正 <code>vlag</code> 把 V 拉低，使 <code>!entity_eligible(cfs_rq, curr)</code> ，所以只能选 <code>delay_sleeper</code> 。然后会把 <code>sync_wakeup_bench waker</code> 设置标签 <code>TIF_NEED_RESCHED_LAZY</code> 。</p>
+<p>然后，因为是计时睡眠，所以 <code>sync_wakeup_bench waker</code> 是从用户层通过计时中断陷入内核层。从中断返回到用户层前，检测当前任务的标志位 <code>TIF_NEED_RESCHED_LAZY</code> ，其调用流程为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">irqentry_exit</span><br><span class="line">  irqentry_exit_to_user_mode</span><br><span class="line">    exit_to_user_mode_prepare</span><br><span class="line">      exit_to_user_mode_loop</span><br></pre></td></tr></table></figure>
+<p>以下是 __exit_to_user_mode_loop() 的实现，仅列出涉及到的：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line">__always_inline <span class="type">unsigned</span> <span class="type">long</span> <span class="title function_">exit_to_user_mode_loop</span><span class="params">(<span class="keyword">struct</span> pt_regs *regs,</span></span><br><span class="line"><span class="params">						     <span class="type">unsigned</span> <span class="type">long</span> ti_work)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * Before returning to user space ensure that all pending work</span></span><br><span class="line"><span class="comment">	 * items have been completed.</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	<span class="keyword">while</span> (ti_work &amp; EXIT_TO_USER_MODE_WORK) &#123;</span><br><span class="line"></span><br><span class="line">		local_irq_enable_exit_to_user(ti_work);</span><br><span class="line"></span><br><span class="line">		<span class="keyword">if</span> (ti_work &amp; (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY))</span><br><span class="line">			schedule();</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		<span class="comment">/*</span></span><br><span class="line"><span class="comment">		 * Disable interrupts and reevaluate the work flags as they</span></span><br><span class="line"><span class="comment">		 * might have changed while interrupts and preemption was</span></span><br><span class="line"><span class="comment">		 * enabled above.</span></span><br><span class="line"><span class="comment">		 */</span></span><br><span class="line">		local_irq_disable_exit_to_user();</span><br><span class="line"></span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">/* Return the latest work state for arch_exit_to_user_mode() */</span></span><br><span class="line">	<span class="keyword">return</span> ti_work;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>综上所述，这就是从唤醒到运行 <code>delay_sleeper</code> 的所有流程，后续就不详细说明。</p>
+<p><code>delay_sleeper</code> 运行 1ms 后，就进入睡眠，轮到 <code>sync_wakeup_bench waker</code> 运行：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-3.png"></div>
+
+<p>这是 <code>delay_sleeper</code> 一个周期醒来后和睡眠后的 lag ：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-4.png"></div>
+
+<p>接下来要加速了，这是 <code>delay_sleeper</code> 一个周期醒来后和睡眠后的 lag ，以及时间线：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-5.png"></div>
+
+<p>继续加速，直到 <code>delay_sleeper</code> 因 <code>lag &lt; 0</code> 陷入 <code>delayed_sleep</code> ：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-6.png"></div>
+
+<p>所以说，<code>delay_sleeper</code> 的 <code>delayed_sleep</code> 是顺其自然的事，此时系统的状态如下：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-7.png"></div>
+
+<p>此时 <code>sync_wakeup_bench</code> 子进程唤醒时是不会迁移到这里。</p>
+<p>当时间来到 57ms 时，此时系统的状态如下：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-8.png"></div>
+
+<p><code>sync_wakeup_bench waker</code> 调用：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">entity_tick()</span><br><span class="line">  update_curr()</span><br><span class="line">    update_deadline()</span><br></pre></td></tr></table></figure>
+<p>发现 deadline 期限已到，更新 deadline 并把它设为 <code>TIF_NEED_RESCHED_LAZY</code> 。从中断返回到用户层，执行 exit_to_user_mode_loop() 调用 schedule() 。由于 cfs 红黑树仅有一个任务，而且在 <code>delayed_sleep</code> ，所以继续 Pick 到当前任务，由于当前任务和前任务是一致的，在 pick_next_task_fair() 不会调用 set_next_entity() ，所以允许继续执行，并把 <code>TIF_NEED_RESCHED_LAZY</code> 清除。</p>
+<p>时间来到 58ms 时，此时系统的状态如下：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-9.png"></div>
+
+<p><code>delay_sleeper</code> 的 <code>lag &gt; 0</code>，可以从 CFS 红黑树移出，这是怎么移出的？同样在 <code>sync_wakeup_bench waker</code> 的 tick 中断中，调用 update_curr() ，它的 <code>vruntime</code> 更新为 49778.6us ，此时的队列平均虚拟运行时间 V 为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Σv_i*w_i / Σw_i = (49011.6*1024 + 49778.6*1024) / (1024 + 1024)</span><br><span class="line">		= 49395.1us</span><br></pre></td></tr></table></figure>
+<p>所以 <code>sync_wakeup_bench waker</code> 的 <code>lag &lt; 0</code> ，即：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">V - v_i = 49395.1 - 49778.6 = -383.5us</span><br></pre></td></tr></table></figure>
+<p>在 <code>update_curr()</code> 中：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">update_curr</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_entity</span> *<span class="title">curr</span> =</span> cfs_rq-&gt;curr;</span><br><span class="line">	<span class="type">bool</span> resched;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	resched = update_deadline(cfs_rq, curr);</span><br><span class="line">	...</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (cfs_rq-&gt;nr_queued == <span class="number">1</span>)</span><br><span class="line">		<span class="keyword">return</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (resched || did_preempt_short(cfs_rq, curr)) &#123;</span><br><span class="line">		resched_curr_lazy(rq);</span><br><span class="line">		clear_buddies(cfs_rq, curr);</span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>由于此时它的 <code>deadline &gt;= vruntime</code> ，所以 <code>resched == false</code> ，调用 did_preempt_short() ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">bool</span> <span class="title function_">did_preempt_short</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *curr)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">if</span> (!sched_feat(PREEMPT_SHORT))</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (curr-&gt;vlag == curr-&gt;deadline)</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> !entity_eligible(cfs_rq, curr);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>在本次复现中，内核的 <code>PREEMPT_SHORT</code> 是默认开启的。由于 <code>deadline</code> 在上一次 tick 中断更新，过后也没有陷入睡眠，所以第二个条件判断不成立。最后到 entity_eligible() ，根据以上的计算可知，它的 <code>lag &lt; 0</code>，所以返回 <code>False</code> ，did_preempt_short() 返回 <code>True</code> 。给 <code>sync_wakeup_bench waker</code> 添加标签 <code>TIF_NEED_RESCHED_LAZY</code> 。从中断返回到用户层时，执行 exit_to_user_mode_loop() 调用 schedule() ，由于 cfs 红黑树仅有一个任务，而且在它 <code>lag &gt; 0</code> ，所以调用 pick_eevdf() 能 pick 它，调用 dequeue_entities() ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">struct</span> sched_entity *</span><br><span class="line"><span class="title function_">pick_next_entity</span><span class="params">(<span class="keyword">struct</span> rq *rq, <span class="keyword">struct</span> cfs_rq *cfs_rq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_entity</span> *<span class="title">se</span>;</span></span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">	se = pick_eevdf(cfs_rq);</span><br><span class="line">	<span class="keyword">if</span> (se-&gt;sched_delayed) &#123;</span><br><span class="line">		dequeue_entities(rq, se, DEQUEUE_SLEEP | DEQUEUE_DELAYED);</span><br><span class="line">		<span class="comment">/*</span></span><br><span class="line"><span class="comment">		 * Must not reference @se again, see __block_task().</span></span><br><span class="line"><span class="comment">		 */</span></span><br><span class="line">		<span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> se;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>在 dequeue_entity() ，检查到 <code>flags</code> 为包含 <code>DEQUEUE_DELAYED</code> ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">bool</span></span><br><span class="line"><span class="title function_">dequeue_entity</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *se, <span class="type">int</span> flags)</span></span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	update_entity_lag(cfs_rq, se);</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> (flags &amp; DEQUEUE_DELAYED)</span><br><span class="line">		finish_delayed_dequeue_entity(se);</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>去掉 <code>delayed_sleep</code> 标签，从红黑树移出，而且它的 <code>vlag</code> 重置为 0（因为开启 <code>DELAY_ZERO</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">finish_delayed_dequeue_entity</span><span class="params">(<span class="keyword">struct</span> sched_entity *se)</span></span><br><span class="line">&#123;</span><br><span class="line">	clear_delayed(se);</span><br><span class="line">	<span class="keyword">if</span> (sched_feat(DELAY_ZERO) &amp;&amp; se-&gt;vlag &gt; <span class="number">0</span>)</span><br><span class="line">		se-&gt;vlag = <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>此前已调用 update_entity_lag() ，更新 <code>vlag</code> ，并且大于 0 。但因开启 <code>DELAY_ZERO</code> ，仍把它设为 0 。</p>
+<p>然后 pick_next_entity() 返回 NULL ，则跳转到标签 again 重新 Pick ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">struct</span> task_struct *<span class="title function_">pick_task_fair</span><span class="params">(<span class="keyword">struct</span> rq *rq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_entity</span> *<span class="title">se</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">cfs_rq</span> *<span class="title">cfs_rq</span>;</span></span><br><span class="line"></span><br><span class="line">again:</span><br><span class="line">	cfs_rq = &amp;rq-&gt;cfs;</span><br><span class="line">	<span class="keyword">if</span> (!cfs_rq-&gt;nr_queued)</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">do</span> &#123;</span><br><span class="line">		<span class="comment">/* Might not have done put_prev_entity() */</span></span><br><span class="line">		<span class="keyword">if</span> (cfs_rq-&gt;curr &amp;&amp; cfs_rq-&gt;curr-&gt;on_rq)</span><br><span class="line">			update_curr(cfs_rq);</span><br><span class="line"></span><br><span class="line">		<span class="keyword">if</span> (unlikely(check_cfs_rq_runtime(cfs_rq)))</span><br><span class="line">			<span class="keyword">goto</span> again;</span><br><span class="line"></span><br><span class="line">		se = pick_next_entity(rq, cfs_rq);</span><br><span class="line">		<span class="keyword">if</span> (!se)</span><br><span class="line">			<span class="keyword">goto</span> again;</span><br><span class="line">		cfs_rq = group_cfs_rq(se);</span><br><span class="line">	&#125; <span class="keyword">while</span> (cfs_rq);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> task_of(se);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>所以现在 CPU2 仅有 <code>sync_wakeup_bench waker</code> ，此时 <code>V</code> 等于它的 <code>vruntime</code> 。</p>
+<p>再然后，<code>delay_sleeper</code> 的睡眠计时已到，已把它加入就绪队列，但它还不能得到执行，因为 <code>sync_wakeup_bench waker</code> 有 <code>RUN_TO_PARITY</code> 保护：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-10.png"></div>
+
+<p><code>delay_sleeper</code> 加入到就绪队列后，调用 wakeup_preempt() ：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">wakeup_preempt()</span><br><span class="line">  donor-&gt;sched_class-&gt;wakeup_preempt()</span><br><span class="line">  check_preempt_wakeup_fair()</span><br><span class="line">    pick_eevdf()</span><br></pre></td></tr></table></figure>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">struct</span> sched_entity *<span class="title function_">pick_eevdf</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq)</span></span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sched_entity</span> *<span class="title">curr</span> =</span> cfs_rq-&gt;curr;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (curr &amp;&amp; (!curr-&gt;on_rq || !entity_eligible(cfs_rq, curr)))</span><br><span class="line">		curr = <span class="literal">NULL</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (sched_feat(RUN_TO_PARITY) &amp;&amp; curr &amp;&amp; protect_slice(curr))</span><br><span class="line">		<span class="keyword">return</span> curr;</span><br><span class="line"></span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>结合当前复现场景，能否返回 curr ，即 <code>sync_wakeup_bench waker</code> 取决于 3 道门槛：</p>
+<ol>
+<li><code>entity_eligible(cfs_rq, curr)</code> 返回 <code>True</code> ，它仍有工时可使用；</li>
+<li>本次复现内核已开启 <code>RUN_TO_PARITY</code> ；</li>
+<li>protect_slice() 返回 True 。</li>
+</ol>
+<p>protect_slice() 的实现如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">bool</span> <span class="title function_">protect_slice</span><span class="params">(<span class="keyword">struct</span> sched_entity *se)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">return</span> se-&gt;vlag == se-&gt;deadline;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>在 <code>delay_sleeper</code> 的睡眠计时已到之前，<code>sync_wakeup_bench</code> 子进程因读管道陷入睡眠，轮到 <code>sync_wakeup_bench waker</code> 执行时：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-11.png"></div>
+
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span></span><br><span class="line"><span class="title function_">set_next_entity</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *se)</span></span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="comment">/* &#x27;current&#x27; is not kept within the tree. */</span></span><br><span class="line">	<span class="keyword">if</span> (se-&gt;on_rq) &#123;</span><br><span class="line">		...</span><br><span class="line"></span><br><span class="line">		set_protect_slice(se);</span><br><span class="line">	&#125;</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/*</span></span><br><span class="line"><span class="comment"> * HACK, stash a copy of deadline at the point of pick in vlag,</span></span><br><span class="line"><span class="comment"> * which isn&#x27;t used until dequeue.</span></span><br><span class="line"><span class="comment"> */</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">set_protect_slice</span><span class="params">(<span class="keyword">struct</span> sched_entity *se)</span></span><br><span class="line">&#123;</span><br><span class="line">	se-&gt;vlag = se-&gt;deadline;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>所以回到 <code>delay_sleeper</code> 的睡眠计时已到那一刻，<code>sync_wakeup_bench waker</code> 仍继续执行，直到因为它的 <code>vruntime &gt;= deadline</code> 更新 <code>deadline</code> 。使得在下次调用 pick_eevdf() 时，检测到 <code>se-&gt;vlag != se-&gt;deadline</code> ，才能 pick 并执行 <code>delay_sleeper</code> ：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-12.png"></div>
+
+<p>接下来加快速度，跑 30 个周期看看：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-13.png"></div>
+
+<p>由此可知，这个行为是有规律的。那粉色点（撞上 C (child) 领假余额）是什么意思？意思是 <code>sync_wakeup_bench</code> 子进程在 CPU2 运行时，<code>delay_sleeper</code> 的睡眠计时已到。因为子进程的 <code>vlag</code> 值很大（<code>slice * 2</code>），每次入队时全队平均虚拟运行时间 V 被大幅度拉低（<code>V&#39; = V - 5600</code>）。</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-14.png"></div>
+
+<p>然后再到 <code>delay_sleeper</code> 入队，基于 V 更新它的 <code>vruntime</code> ：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-15.png"></div>
+
+<p>当子进程从队列移出，V 再次重新，又大幅度拉高，使得 <code>delay_sleeper</code> 的 <code>vlag</code> 也大幅度变大：</p>
+<div align="center"><img src="/images/原理及实现/Kernel/Linux-深入分析-Waker同步唤醒Wakee/burn-1000-sleep-10000-16.png"></div>
+
+<p>为什么子进程每次入队时，CPU2 全队平均虚拟运行时间 V 被减去 5600us ？<br>我们先搞清楚 <code>sync_wakeup_bench</code> 子进程的定位，看子进程的代码可知，无论在 CPU3 还是在 CPU2 运行，运行时间相比 <code>delay_sleeper</code> 和 <code>sync_wakeup_bench waker</code> 都很短，仅有 10us 左右（复现环境的 CPU 频率为 4500MHz ）。<br>先设想一个起始场景，CPU3 正在运行一个 nice19 的忙循环任务。原本运行在 CPU2 的 child（子进程）通过 <code>migration/2</code> 迁入到 CPU3 的就绪队列，并且通过 move_queued_task() 调用 wakeup_preempt() 尝试抢占。此时假设 nice19 任务跑在 3300us 真实时间戳，全队 V 等于 nice19 任务的 <code>vruntime</code> ，即 <code>3300*1024/15 = 225280us</code> 。而且 child 的 <code>vlag = 0</code> ，所以它的 <code>vruntime</code> 等于 225280us 。当 __enqueue_entity() 完成后，全队 V 仍等于 225280us 。<br>nice19 的忙循环任务对应 bash 语句 <code>while :; do :; done</code> ，所以没有任何系统调用。假设它被 <code>RUN_TO_PARITY</code> 保护（<code>entity_eligible(cfs_rq, curr)</code> 返回 <code>True</code> 且 <code>vlag = deadline</code>），那么 nice19 任务的时间片用完后，在 tick 中断返回到用户层才会调度 child ；假设它没有被 <code>RUN_TO_PARITY</code> 保护，那么会在下一个 tick 中断返回到用户层时调度 child 。<br>这两个假设都让 child 获得较多的 <code>vlag</code> 余额（全队 V 比 child 的 <code>vruntime</code> 大），同时也是因为它运行时间短，在 CPU2 也是。在复现场景中，有规律且较为频繁的迁移和睡眠唤醒它，随着时间的推移，它的 <code>vlag</code> 会积累得越来越大，但会被限制到 <code>slice * 2</code> 。在离队时，调用 update_entity_lag() ，计算 <code>vlag</code> ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">update_entity_lag</span><span class="params">(<span class="keyword">struct</span> cfs_rq *cfs_rq, <span class="keyword">struct</span> sched_entity *se)</span></span><br><span class="line">&#123;</span><br><span class="line">	s64 vlag, limit;</span><br><span class="line"></span><br><span class="line">	WARN_ON_ONCE(!se-&gt;on_rq);</span><br><span class="line"></span><br><span class="line">	vlag = avg_vruntime(cfs_rq) - se-&gt;vruntime;</span><br><span class="line">	limit = calc_delta_fair(<span class="type">max_t</span>(u64, <span class="number">2</span>*se-&gt;slice, TICK_NSEC), se);</span><br><span class="line"></span><br><span class="line">	se-&gt;vlag = clamp(vlag, -limit, limit);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>在复现环境中，slice 为 2800us ，所以最大的 <code>vlag</code> 被限制为 5600 。<br>所以，现在假设 child 的 <code>vlag</code> 已经是 5600 ，在 CPU2 仅有且正在运行 <code>sync_wakeup_bench waker</code>（此时 V 等于 waker 的 <code>vruntime</code> ），唤醒 child 并入队，调用 place_entity() ，根据公式 <code>vl_i = (W + w_i)*vl&#39;_i / W</code> ，其中 <code>vl&#39;_i=5600</code> ，得出 <code>vl_i=11200</code> ，则 child 的 <code>vruntime</code> 为 <code>V - vl_i = V - 11200</code> 。则 V’ 等于：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">  (V*1024 + (V-11200)*1024) / 2048</span><br><span class="line">= (1024V + 1024V-11468800) / 2048</span><br><span class="line">= (2048V - 11468800) / 2048</span><br><span class="line">= V - 5600</span><br></pre></td></tr></table></figure>
+<p>则意思是每当 child 入队，全队 V 立即减去 5600us 。<br>所以，也从中顺藤摸瓜，child 每次从 CPU2 唤醒、入队并立即被调度，是因为在 wakeup_preempt() -&gt; check_preempt_wakeup_fair() -&gt; pick_eevdf() ，检测到 <code>!entity_eligible(cfs_rq, curr)</code> 为 True ，因为 V 被大幅减少，比 <code>sync_wakeup_bench waker</code> 任务的 <code>vruntime</code> 小很多，则选择调度 child ，把 <code>sync_wakeup_bench waker</code> 设为 <code>TIF_NEED_RESCHED_LAZY</code> ，在从系统调用返回到用户层前调度它。</p>
+<p>同样，迁回到 CPU3 ，情况也类似。CPU3 的 V 也会被大幅减少，导致 nice19 任务的 <code>vruntime</code> 大于 V ，把它设为 <code>TIF_NEED_RESCHED_LAZY</code>。在下次 tick 中断返回用户层前调度 child 。</p>
+<p>好，以上就是一个复现场景的整体说明了，后续直接说明不同 <code>delay_sleeper</code> 的 <code>burn</code> 和 <code>sleeping</code> 的场景。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/schedule/" rel="tag"># schedule</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/" rel="prev" title="T153 - 休眠唤醒调试">
+                  <i class="fa fa-angle-left"></i> T153 - 休眠唤醒调试
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

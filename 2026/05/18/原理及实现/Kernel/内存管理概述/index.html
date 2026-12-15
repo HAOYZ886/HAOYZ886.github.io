@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="内存管理背后的硬件基础在学习内存管理之前，有必要先回顾当今的电脑结构。学过计算机基础的都知道，一台电脑至少由三个部分组成：CPU、硬盘和内存。其中 CPU 用于读指令进行控制和逻辑运算，而指令和数据存放在哪里？存放在存储介质中，而硬盘和内存就是存放这些事物的存储介质。那么它们的区别是什么？从材料价值和工艺上，硬盘属于易失性存储，内存属于非易失性存储。换句话说，易失性存储是一断电数据就丢失了，非易失">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="Linux - 内存管理子系统汇总">
+<meta property="og:url" content="http://example.com/2026/05/18/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="内存管理背后的硬件基础在学习内存管理之前，有必要先回顾当今的电脑结构。学过计算机基础的都知道，一台电脑至少由三个部分组成：CPU、硬盘和内存。其中 CPU 用于读指令进行控制和逻辑运算，而指令和数据存放在哪里？存放在存储介质中，而硬盘和内存就是存放这些事物的存储介质。那么它们的区别是什么？从材料价值和工艺上，硬盘属于易失性存储，内存属于非易失性存储。换句话说，易失性存储是一断电数据就丢失了，非易失">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/Von-Neumann-Architecture.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/instruction-cycle.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/%E6%80%A7%E8%83%BD.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/cpu-and-mctl.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-map.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/cpu-access-memory.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mmu-hw-struct.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mmu-page.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mmu-page-64cpu-48linearaddr.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/dir-page-table-entry.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/page-table-entry.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-space.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-user-kernel.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-space-32cpu.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-space-64cpu-48wide.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-space-64cpu-56wide.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/virtual-address-space-64cpu-64wide.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/user-space.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/kernel-space.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-map-full.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-ddr-map.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-device-and-os-used.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone-x86-32bit.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone-x86-64bit.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone-arm.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone-arm64.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone_movable-x86-64bit.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/phymem-zone_device-x86-64bit.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/UMA.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/NUMA.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/NUMA-Zone.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/NUMA-Zone-Task_A-alloc-memory.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/NUMA-Zone-Task_A-alloc-memory1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mm-flatmem-phyaddr-to-page.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mm-flatmem-mmio-and-phymem.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mm-DISCONTIGMEM-NUMA-ZONE.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mm-SPARSEMEM.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/mm-SPARSEMEM-vmemmap.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-order.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-alloc.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-alloc0.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-alloc1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-free.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-free0.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-free1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/buddy-allocator-free2.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-alloc.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-alloc0.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-alloc1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-free.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-free0.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/pcp-buddy-allocator-free1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/kernel-space-direct-map-area-64bit.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/vmalloc-rbtree-example.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/vmalloc-alloc.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/tmp-mapping-MMIO-RESVMEM.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/tmp-mapping-mapping.drawio.png">
+<meta property="article:published_time" content="2026-05-17T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-14T15:23:45.396Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="memory">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/Von-Neumann-Architecture.drawio.png">
+
+
+<link rel="canonical" href="http://example.com/2026/05/18/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/05/18/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/","path":"2026/05/18/原理及实现/Kernel/内存管理概述/","title":"Linux - 内存管理子系统汇总"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Linux - 内存管理子系统汇总 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E8%83%8C%E5%90%8E%E7%9A%84%E7%A1%AC%E4%BB%B6%E5%9F%BA%E7%A1%80"><span class="nav-number">1.</span> <span class="nav-text">内存管理背后的硬件基础</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E5%8F%B0%E7%94%B5%E8%84%91%E8%87%B3%E5%B0%91%E7%94%B1%E4%B8%89%E4%B8%AA%E9%83%A8%E5%88%86%E7%BB%84%E6%88%90%EF%BC%9ACPU%E3%80%81%E7%A1%AC%E7%9B%98%E5%92%8C%E5%86%85%E5%AD%98"><span class="nav-number">1.1.</span> <span class="nav-text">一台电脑至少由三个部分组成：CPU、硬盘和内存</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%B6%E4%B8%AD-CPU-%E7%94%A8%E4%BA%8E%E8%AF%BB%E6%8C%87%E4%BB%A4%E8%BF%9B%E8%A1%8C%E6%8E%A7%E5%88%B6%E5%92%8C%E9%80%BB%E8%BE%91%E8%BF%90%E7%AE%97"><span class="nav-number">1.2.</span> <span class="nav-text">其中 CPU 用于读指令进行控制和逻辑运算</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%8C%87%E4%BB%A4%E5%92%8C%E6%95%B0%E6%8D%AE%E5%AD%98%E6%94%BE%E5%9C%A8%E5%93%AA%E9%87%8C%EF%BC%9F%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E5%86%85%E5%AD%98%E5%92%8C%E7%A1%AC%E7%9B%98%EF%BC%9F"><span class="nav-number">1.3.</span> <span class="nav-text">指令和数据存放在哪里？为什么需要内存和硬盘？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E5%92%8C%E7%A1%AC%E7%9B%98%E7%9A%84%E6%9D%90%E6%96%99%E4%BB%B7%E5%80%BC%E5%92%8C%E5%B7%A5%E8%89%BA"><span class="nav-number">1.3.1.</span> <span class="nav-text">内存和硬盘的材料价值和工艺</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E7%9A%84%E7%A1%AC%E4%BB%B6%E5%8E%9F%E7%90%86"><span class="nav-number">1.4.</span> <span class="nav-text">内存的硬件原理</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E7%9B%98%E7%9A%84%E7%A1%AC%E4%BB%B6%E5%8E%9F%E7%90%86"><span class="nav-number">1.5.</span> <span class="nav-text">硬盘的硬件原理</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E7%9B%98%E5%92%8C%E5%86%85%E5%AD%98%E7%9A%84%E6%80%A7%E8%83%BD"><span class="nav-number">1.6.</span> <span class="nav-text">硬盘和内存的性能</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%89%A9%E5%B1%95%EF%BC%9A%E5%86%85%E5%AD%98%E6%8E%A7%E5%88%B6%E5%99%A8"><span class="nav-number">1.7.</span> <span class="nav-text">扩展：内存控制器</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%BB%E7%BB%93"><span class="nav-number">1.8.</span> <span class="nav-text">总结</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E8%83%8C%E5%90%8E%E7%9A%84%E5%9C%B0%E5%9D%80%E5%9F%BA%E7%A1%80"><span class="nav-number">2.</span> <span class="nav-text">内存管理背后的地址基础</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%BC%96%E5%9D%80%E4%B8%8E%E5%AF%BB%E5%9D%80"><span class="nav-number">2.1.</span> <span class="nav-text">编址与寻址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BB%80%E4%B9%88%E6%98%AF%E7%BA%BF%E6%80%A7%E5%9C%B0%E5%9D%80"><span class="nav-number">2.2.</span> <span class="nav-text">什么是线性地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BB%80%E4%B9%88%E6%98%AF%E7%89%A9%E7%90%86%E5%9C%B0%E5%9D%80"><span class="nav-number">2.3.</span> <span class="nav-text">什么是物理地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BB%80%E4%B9%88%E6%98%AF%E9%80%BB%E8%BE%91%E5%9C%B0%E5%9D%80"><span class="nav-number">2.4.</span> <span class="nav-text">什么是逻辑地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BB%80%E4%B9%88%E6%98%AF%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80"><span class="nav-number">2.5.</span> <span class="nav-text">什么是虚拟地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%BB%E7%BB%93-1"><span class="nav-number">2.6.</span> <span class="nav-text">总结</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%88%86%E9%A1%B5%E5%9F%BA%E7%A1%80"><span class="nav-number">3.</span> <span class="nav-text">分页基础</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#MMU%E7%9A%84%E5%86%85%E9%83%A8%E7%BB%93%E6%9E%84"><span class="nav-number">3.1.</span> <span class="nav-text">MMU的内部结构</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#MMU%E7%9A%84%E5%AD%90%E6%A8%A1%E5%9D%97%EF%BC%9ATWU"><span class="nav-number">3.2.</span> <span class="nav-text">MMU的子模块：TWU</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#MMU%E7%9A%84%E5%AD%90%E6%A8%A1%E5%9D%97%EF%BC%9ATLB"><span class="nav-number">3.3.</span> <span class="nav-text">MMU的子模块：TLB</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E9%A1%B5%E8%A1%A8%E5%9F%BA%E7%A1%80"><span class="nav-number">4.</span> <span class="nav-text">页表基础</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%A4%9A%E7%BA%A7%E9%A1%B5%E8%A1%A8"><span class="nav-number">4.1.</span> <span class="nav-text">多级页表</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%90%84%E7%BA%A7%E9%A1%B5%E8%A1%A8%E8%A1%A8%E9%A1%B9"><span class="nav-number">4.2.</span> <span class="nav-text">各级页表表项</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%85%B3%E9%94%AE%E5%8C%BA%E5%88%AB%EF%BC%9APAT-%E4%BD%8D%E4%B8%8E-PS-%E4%BD%8D"><span class="nav-number">4.2.1.</span> <span class="nav-text">关键区别：PAT 位与 PS 位</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%9D%83%E9%99%90%E4%B8%8E%E8%BF%90%E8%A1%8C%E7%AD%89%E7%BA%A7%E7%9A%84%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4"><span class="nav-number">4.2.2.</span> <span class="nav-text">权限与运行等级的影响范围</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4"><span class="nav-number">5.</span> <span class="nav-text">虚拟地址空间</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#32%E4%BD%8DCPU%E7%9A%84%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80"><span class="nav-number">5.1.</span> <span class="nav-text">32位CPU的虚拟地址空间布局</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#64%E4%BD%8DCPU%E7%9A%84%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80"><span class="nav-number">5.2.</span> <span class="nav-text">64位CPU的虚拟地址空间布局</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%94%A8%E6%88%B7%E7%A9%BA%E9%97%B4%E7%9A%84%E5%86%85%E9%83%A8%E5%88%92%E5%88%86"><span class="nav-number">5.3.</span> <span class="nav-text">用户空间的内部划分</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%86%85%E6%A0%B8%E7%A9%BA%E9%97%B4%E7%9A%84%E5%86%85%E9%83%A8%E5%88%92%E5%88%86"><span class="nav-number">5.4.</span> <span class="nav-text">内核空间的内部划分</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E7%89%A9%E7%90%86%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4"><span class="nav-number">6.</span> <span class="nav-text">物理地址空间</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%89%A9%E7%90%86%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E7%9A%84%E6%98%A0%E5%B0%84"><span class="nav-number">6.1.</span> <span class="nav-text">物理地址空间的映射</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A1%B5%E9%9D%A2%E5%B8%A7%E7%9A%84%E5%88%92%E5%88%86"><span class="nav-number">6.2.</span> <span class="nav-text">页面帧的划分</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#Zone"><span class="nav-number">7.</span> <span class="nav-text">Zone</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#X86-%E6%9E%B6%E6%9E%84%E7%9A%84-Zone-%E5%88%92%E5%88%86"><span class="nav-number">7.1.</span> <span class="nav-text">X86 架构的 Zone 划分</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#ARM-%E6%9E%B6%E6%9E%84%E7%9A%84-Zone-%E5%88%92%E5%88%86"><span class="nav-number">7.2.</span> <span class="nav-text">ARM 架构的 Zone 划分</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A2%9D%E5%A4%96%E5%8C%BA%E5%9F%9F"><span class="nav-number">7.3.</span> <span class="nav-text">额外区域</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#ZONE-MOVABLE"><span class="nav-number">7.3.1.</span> <span class="nav-text">ZONE_MOVABLE</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ZONE-DEVICE"><span class="nav-number">7.3.2.</span> <span class="nav-text">ZONE_DEVICE</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#UMA%E5%92%8CNUMA"><span class="nav-number">8.</span> <span class="nav-text">UMA和NUMA</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#UMA"><span class="nav-number">8.1.</span> <span class="nav-text">UMA</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#NUMA"><span class="nav-number">8.2.</span> <span class="nav-text">NUMA</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#Linux%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8B"><span class="nav-number">9.</span> <span class="nav-text">Linux内存模型</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B9%B3%E5%9D%A6%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8B%EF%BC%88FLATMEM%EF%BC%89"><span class="nav-number">9.1.</span> <span class="nav-text">平坦内存模型（FLATMEM）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%9D%9E%E8%BF%9E%E7%BB%AD%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8B%EF%BC%88DISCONTIGMEM%EF%BC%89"><span class="nav-number">9.2.</span> <span class="nav-text">非连续内存模型（DISCONTIGMEM）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A8%80%E7%96%8F%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8B%EF%BC%88SPARSEMEM%EF%BC%89"><span class="nav-number">9.3.</span> <span class="nav-text">稀疏内存模型（SPARSEMEM）</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86"><span class="nav-number">10.</span> <span class="nav-text">物理内存管理</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#Buddy%E5%88%86%E9%85%8D%E5%99%A8"><span class="nav-number">10.1.</span> <span class="nav-text">Buddy分配器</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#PCP%E5%86%B7%E7%83%AD%E9%A1%B5%E9%93%BE"><span class="nav-number">10.2.</span> <span class="nav-text">PCP冷热页链</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E7%BA%BF%E6%80%A7%E6%98%A0%E5%B0%84"><span class="nav-number">11.</span> <span class="nav-text">线性映射</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#VMALLOC%E6%98%A0%E5%B0%84%EF%BC%88VMALLOC-%EF%BC%89"><span class="nav-number">12.</span> <span class="nav-text">VMALLOC映射（VMALLOC()）</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%98%A0%E5%B0%84%E5%8C%BA%E7%AE%A1%E7%90%86%EF%BC%88vmap-area%EF%BC%89"><span class="nav-number">12.1.</span> <span class="nav-text">映射区管理（vmap_area）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%98%A0%E5%B0%84%E5%8C%BA%E4%BD%BF%E7%94%A8%EF%BC%88vm-struct%EF%BC%89"><span class="nav-number">12.2.</span> <span class="nav-text">映射区使用（vm_struct）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%86%E9%85%8D"><span class="nav-number">12.2.1.</span> <span class="nav-text">分配</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%87%8A%E6%94%BE"><span class="nav-number">12.2.2.</span> <span class="nav-text">释放</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#SLAB%E5%88%86%E9%85%8D%E5%99%A8"><span class="nav-number">13.</span> <span class="nav-text">SLAB分配器</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#SLAB%E5%88%86%E9%85%8D%E5%99%A8%E7%9A%84%E6%9C%BA%E5%88%B6%E8%AE%B2%E8%A7%A3"><span class="nav-number">13.1.</span> <span class="nav-text">SLAB分配器的机制讲解</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E4%B8%B4%E6%97%B6%E6%98%A0%E5%B0%84"><span class="nav-number">14.</span> <span class="nav-text">临时映射</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%9B%BA%E5%AE%9A%E6%98%A0%E5%B0%84%E5%92%8C%E6%B0%B8%E4%B9%85%E6%98%A0%E5%B0%84"><span class="nav-number">15.</span> <span class="nav-text">固定映射和永久映射</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/05/18/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Linux - 内存管理子系统汇总 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Linux - 内存管理子系统汇总
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-05-18 00:00:00" itemprop="dateCreated datePublished" datetime="2026-05-18T00:00:00+08:00">2026-05-18</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 23:23:45" itemprop="dateModified" datetime="2026-12-14T23:23:45+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>24k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>1:27</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="内存管理背后的硬件基础"><a href="#内存管理背后的硬件基础" class="headerlink" title="内存管理背后的硬件基础"></a>内存管理背后的硬件基础</h1><p>在学习内存管理之前，有必要先回顾当今的电脑结构。<br>学过计算机基础的都知道，一台电脑至少由三个部分组成：CPU、硬盘和内存。其中 CPU 用于读指令进行控制和逻辑运算，而指令和数据存放在哪里？存放在存储介质中，而硬盘和内存就是存放这些事物的存储介质。那么它们的区别是什么？从材料价值和工艺上，硬盘属于易失性存储，内存属于非易失性存储。换句话说，易失性存储是一断电数据就丢失了，非易失性存储是断电也不会丢失数据。还有一个最重要的直观区别，就是性能和容量。内存与硬盘相比，它的读写速度更快，但是容量比硬盘小。<br>接下来将剖析以上概念，来回顾内存管理背后的硬件基础。</p>
+<span id="more"></span>
+
+<h2 id="一台电脑至少由三个部分组成：CPU、硬盘和内存"><a href="#一台电脑至少由三个部分组成：CPU、硬盘和内存" class="headerlink" title="一台电脑至少由三个部分组成：CPU、硬盘和内存"></a>一台电脑至少由三个部分组成：CPU、硬盘和内存</h2><p>这句话描述的，正是 <strong>冯·诺依曼架构（Von Neumann Architecture）</strong> 的现实实现。1945 年，数学家冯·诺依曼在一篇名为《First Draft of a Report on the EDVAC》的报告中提出：一台通用计算机应当由<strong>运算器（CPU 的前身）、控制器（也集成在现代 CPU 中）、存储器、输入设备和输出设备</strong>五部分组成：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/Von-Neumann-Architecture.drawio.png"></div>  
+
+<p>“CPU、内存、硬盘”就是这五大部分的现代映射。但还不止这些，一台电脑还包含主板（承载总线）、电源、显卡等。不过站在”程序如何运行”的角度，CPU + 内存 + 硬盘三者确实是核心三角。</p>
+<h2 id="其中-CPU-用于读指令进行控制和逻辑运算"><a href="#其中-CPU-用于读指令进行控制和逻辑运算" class="headerlink" title="其中 CPU 用于读指令进行控制和逻辑运算"></a>其中 CPU 用于读指令进行控制和逻辑运算</h2><p>现代 CPU 内部的工作循环可以简化为四个步骤，即经典的<strong>指令周期（Instruction Cycle）</strong>：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/instruction-cycle.drawio.png"></div>  
+
+<ul>
+<li>“读指令”对应第 1 步：CPU 从内存中按地址取出指令；</li>
+<li>“控制和逻辑运算”对应第 3 步：由 <strong>ALU（算术逻辑单元，Arithmetic Logic Unit）</strong> 完成加、减、与、或等操作。</li>
+</ul>
+<p>在计算机架构中，CPU 能直接访问的存储介质只有两种 - <strong>寄存器和内存</strong>。寄存器（Register）在 CPU 内部，数量极少（几十到几百个），但读写延迟几乎为零（~0.3 ns）。多出来的数据必须放在 Cache 或内存里，CPU 通过地址总线发出物理地址来取。</p>
+<p>那么，CPU 取指令时，地址从哪来？CPU 内部有一个<strong>程序计数器（PC，Program Counter）</strong>，存着下一条指令的地址。每次取指后 PC 自动递增。遇到跳转指令（如 <code>if</code>、<code>for</code>、函数调用），PC 被改写为目标地址。CPU 编址和寻址将在下一小节说明。</p>
+<h2 id="指令和数据存放在哪里？为什么需要内存和硬盘？"><a href="#指令和数据存放在哪里？为什么需要内存和硬盘？" class="headerlink" title="指令和数据存放在哪里？为什么需要内存和硬盘？"></a>指令和数据存放在哪里？为什么需要内存和硬盘？</h2><p>根据前言可知，指令和数据存放在内存和硬盘，但是为什么要内存和硬盘？<br>主要是由需求决定，我们追求 CPU 读取指令和读写数据的效率，但是也追求存储程序的介质的容量也要很大。想一个存储介质的读写效率快、容量也很大，到目前来说还是很难的。所以就分出了内存和硬盘。内存 RAM 负责快，而硬盘负责容量大。虽然说现在各个厂商和社区，都在追求内存 DDR 和硬盘的性能高以及容量大，但是它们的核心价值还是没有变的。</p>
+<p>从材料价值和工艺上来看看内存和硬盘的区别。</p>
+<h3 id="内存和硬盘的材料价值和工艺"><a href="#内存和硬盘的材料价值和工艺" class="headerlink" title="内存和硬盘的材料价值和工艺"></a>内存和硬盘的材料价值和工艺</h3><p>先从材料层面上看它们的区别：</p>
+<table>
+<thead>
+<tr>
+<th align="left">存储类型</th>
+<th align="left">关键材料与结构</th>
+<th align="left">为什么决定特性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>DRAM</strong>（内存）</td>
+<td align="left">硅基 MOS 晶体管 + 深槽电容（或堆叠电容）</td>
+<td align="left">电容追求快速充放电 → 纳秒级读写；但漏电不可避免 → 必须刷新</td>
+</tr>
+<tr>
+<td align="left"><strong>NAND Flash</strong>（SSD）</td>
+<td align="left">浮栅晶体管（Floating Gate）或电荷陷阱闪存（CTF）+ 3D 堆叠</td>
+<td align="left">浮栅物理困住电子 → 断电不丢；但电子注入&#x2F;移除需高压隧穿 → 写入慢、有磨损</td>
+</tr>
+<tr>
+<td align="left"><strong>SRAM</strong>（CPU Cache）</td>
+<td align="left">6 个 MOSFET 交叉耦合组成双稳态触发器</td>
+<td align="left">两个反相器互锁维持状态 → 极快且无需刷新；但 6 个晶体管存 1 bit 密度极低</td>
+</tr>
+<tr>
+<td align="left"><strong>HDD</strong>（机械盘）</td>
+<td align="left">磁性薄膜盘片 + 磁头臂机械结构</td>
+<td align="left">磁性颗粒磁化方向表示 0&#x2F;1 → 断电保持；但机械寻道从物理上限制了延迟下限</td>
+</tr>
+</tbody></table>
+<p>从工艺与制造价值层面上看它们的区别：</p>
+<table>
+<thead>
+<tr>
+<th align="left">因素</th>
+<th align="left">DRAM</th>
+<th align="left">NAND Flash</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>制造工艺节点</strong></td>
+<td align="left">专有优化工艺（追求低漏电、高电容密度）</td>
+<td align="left">逻辑工艺衍生（可借用逻辑芯片产线）</td>
+</tr>
+<tr>
+<td align="left"><strong>每片晶圆的比特产出</strong></td>
+<td align="left">相对低（单元面积大）</td>
+<td align="left">相对高（单元面积小 + 3D 堆叠）</td>
+</tr>
+<tr>
+<td align="left"><strong>测试与分级成本</strong></td>
+<td align="left">高速测试设备，高频信号完整性要求严苛</td>
+<td align="left">相对宽松（主要关注数据保持和擦写循环）</td>
+</tr>
+<tr>
+<td align="left"><strong>典型售价</strong></td>
+<td align="left">约 $4–$6 &#x2F; GB（DDR5 零售）</td>
+<td align="left">约 $0.08–$0.15 &#x2F; GB（消费级 SSD）</td>
+</tr>
+</tbody></table>
+<p>由此可知内存和硬盘区别：</p>
+<ul>
+<li>DRAM 为易失性存储，每个比特需要独立的电容和读写电路，且必须保证在 ~64 ms 刷新窗口内电荷不丢失，这对制造精度要求极高。</li>
+<li>NAND Flash 为非易失性存储，是因为 3D 堆叠允许多层存储单元共享外围电路，单个比特的有效硅面积大幅降低。</li>
+</ul>
+<p>二者追求不同的性能指标，直接反映在最终物料成本和市场定价上。</p>
+<h2 id="内存的硬件原理"><a href="#内存的硬件原理" class="headerlink" title="内存的硬件原理"></a>内存的硬件原理</h2><p>内存的主流成分是 <strong>DRAM（Dynamic Random Access Memory，动态随机存取存储器）</strong>。</p>
+<p>“易失性”的物理根源，在于 DRAM 的存储单元设计。一个 DRAM 单元只由<strong>一个晶体管 + 一个电容</strong>组成（1T1C 结构）：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"> 字线 (Word Line)</span><br><span class="line">    │</span><br><span class="line">    ▼</span><br><span class="line">┌───┴─────┐</span><br><span class="line">│  晶体管  │  ← 开关：读写时导通，平时断开</span><br><span class="line">└───┬─────┘</span><br><span class="line">    │</span><br><span class="line">    ▼</span><br><span class="line">┌───┴─────┐</span><br><span class="line">│   电容   │  ← 有电荷 = 1，无电荷 = 0</span><br><span class="line">└─────────┘</span><br><span class="line">    │</span><br><span class="line">    ▼</span><br><span class="line"> 位线 (Bit Line)</span><br></pre></td></tr></table></figure>
+
+<p>电容天然会<strong>漏电</strong>，存储的电荷会在微秒&#x2F;毫秒级时间内流失。因此 DRAM 必须每隔约 <strong>64 毫秒</strong> 执行一次<strong>刷新（Refresh）</strong>——把每个单元的数据读出来，再原样写回去。这就是”D”（Dynamic，动态）的含义：数据不是静态锁存的，而是不断被”续命”的。</p>
+<blockquote>
+<p>一旦断电，刷新电路停止工作，电容中的电荷在几毫秒内漏光，所有数据归零——这就是”易失性”的物理过程。</p>
+</blockquote>
+<p>和它对照的是 <strong>SRAM（Static RAM，静态随机存取存储器）</strong>，它用 6 个晶体管构成一个双稳态触发器来存储比特，不需要刷新，速度更快，但面积更大、成本更高。所以 SRAM 只用在 CPU Cache 里，不会大规模做内存条。</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th align="center">DRAM（内存条）</th>
+<th align="center">SRAM（CPU Cache）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>基本单元</td>
+<td align="center">1 晶体管 + 1 电容</td>
+<td align="center">6 晶体管（触发器）</td>
+</tr>
+<tr>
+<td>需要刷新？</td>
+<td align="center">是（~64ms 周期）</td>
+<td align="center">否（静态锁存）</td>
+</tr>
+<tr>
+<td>速度</td>
+<td align="center">~50-100 ns</td>
+<td align="center">~1-10 ns</td>
+</tr>
+<tr>
+<td>集成密度</td>
+<td align="center">高</td>
+<td align="center">低（面积大）</td>
+</tr>
+<tr>
+<td>单位成本</td>
+<td align="center">较低（~$3-5&#x2F;GB）</td>
+<td align="center">极高（仅 CPU 内少量）</td>
+</tr>
+</tbody></table>
+<h2 id="硬盘的硬件原理"><a href="#硬盘的硬件原理" class="headerlink" title="硬盘的硬件原理"></a>硬盘的硬件原理</h2><p>硬盘（此处以 SSD 为例，因其已成主流）主要采用 <strong>NAND Flash</strong>（NAND 闪存）技术。它的存储单元是一个<strong>浮栅晶体管（Floating-Gate Transistor）</strong>：</p>
+<ul>
+<li>电子被注入浮栅层后，即使断电也被物理困在其中，保持数年</li>
+<li>读到的是”是否有电子”——控制晶体管的导通阈值电压</li>
+</ul>
+<p>正是这种<strong>电子物理捕获</strong>机制，使得 NAND Flash 天生”非易失”。</p>
+<p>但非易失性不是免费的——NAND Flash 有它自己的代价：</p>
+<table>
+<thead>
+<tr>
+<th align="left">代价</th>
+<th align="left">说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>按块擦除</strong></td>
+<td align="left">写入前必须以大块（Block，通常数 MB）为单位擦除，不能按字节覆盖</td>
+</tr>
+<tr>
+<td align="left"><strong>擦写寿命有限</strong></td>
+<td align="left">每个单元约 10³–10⁵ 次擦写后失效（磨损均衡算法会延缓但无法根除）</td>
+</tr>
+<tr>
+<td align="left"><strong>写入延迟高</strong></td>
+<td align="left">一次写入约 100 µs，远高于内存的约 50 ns</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>把易失性和非易失性并列到这里，自然引出下一个问题：除了断电后数不数据，它们还有什么本质差异？答案是——速度。</p>
+</blockquote>
+<h2 id="硬盘和内存的性能"><a href="#硬盘和内存的性能" class="headerlink" title="硬盘和内存的性能"></a>硬盘和内存的性能</h2><p>这里的”性能”，核心是一个数值：<strong>延迟（Latency）</strong>，即 CPU 发出一读写请求后，数据真正到位所需的时间。</p>
+<p>以下数据基于消费级硬件（DDR4&#x2F;DDR5 内存 + NVMe SSD + 7200 RPM HDD），@ 3 GHz CPU：</p>
+<table>
+<thead>
+<tr>
+<th align="left">存储介质</th>
+<th align="left">典型延迟</th>
+<th align="center">折合 CPU 周期（@ 3 GHz）</th>
+<th align="left">类比（如果 CPU 等 1 秒）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">CPU 寄存器</td>
+<td align="left">~0.3 ns</td>
+<td align="center">~1 cycle</td>
+<td align="left">1 秒</td>
+</tr>
+<tr>
+<td align="left">L1 Cache（SRAM）</td>
+<td align="left">~1 ns</td>
+<td align="center">~4 cycles</td>
+<td align="left">3 秒</td>
+</tr>
+<tr>
+<td align="left">L2 Cache（SRAM）</td>
+<td align="left">~3–4 ns</td>
+<td align="center">~10–12 cycles</td>
+<td align="left">10 秒</td>
+</tr>
+<tr>
+<td align="left">L3 Cache（SRAM）</td>
+<td align="left">~10–12 ns</td>
+<td align="center">~30–40 cycles</td>
+<td align="left">30 秒</td>
+</tr>
+<tr>
+<td align="left"><strong>内存 DRAM</strong></td>
+<td align="left"><strong>~50–100 ns</strong></td>
+<td align="center"><strong>~150–300 cycles</strong></td>
+<td align="left"><strong>3 分钟</strong></td>
+</tr>
+<tr>
+<td align="left">SSD（NVMe）</td>
+<td align="left">~80–120 µs</td>
+<td align="center">~240,000–360,000 cycles</td>
+<td align="left"><strong>3 天</strong></td>
+</tr>
+<tr>
+<td align="left">HDD（机械）</td>
+<td align="left">~5–10 ms</td>
+<td align="center">~15,000,000–30,000,000 cycles</td>
+<td align="left"><strong>6 个月</strong></td>
+</tr>
+</tbody></table>
+<p>如果说 CPU 等内存像”下楼取个快递”，那 CPU 等硬盘就是”等一个国际海运包裹”。如果每次 CPU 执行指令都直接访问硬盘，计算机将退化为每秒钟只能运行几十条指令——而现代 CPU 每秒可执行数十亿条指令。</p>
+<p>性能差距的量级决定了：<strong>内存必须存在</strong>。它是硬盘前方的”缓冲池”，把正在运行的程序和数据提前加载到离 CPU 更近、更快的介质中。这就是<strong>存储层次（Memory Hierarchy）</strong> 的设计内核：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/性能.png"></div>  
+
+<p>每一层都是下一层的”热门数据缓存”。CPU 取数据时由近及远逐层查找，命中了就停，没命中就往下一层走。</p>
+<h2 id="扩展：内存控制器"><a href="#扩展：内存控制器" class="headerlink" title="扩展：内存控制器"></a>扩展：内存控制器</h2><p>CPU 与内存之间还有一个模块，它用于把地址转换为 DRAM（如 DDR）能识别的地址和一系列的控制信号。</p>
+<p>早期架构中，内存控制器在北桥芯片里，CPU 通过前端总线（FSB）访问北桥，北桥再访问内存。但这样会出现一个问题，就是多跳中转会带来额外的延迟。</p>
+<p>在现代的 CPU ，<strong>内存控制器已被直接集成到 SoC 内部</strong>：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/cpu-and-mctl.drawio.png"></div>  
+
+<p>这个变化意味着：CPU 核心 → 内存控制器 → 物理内存，全程在芯片内部或直连总线上完成，延迟大幅降低。</p>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>从”三组件”出发，逐层深挖下来的全景是：</p>
+<ol>
+<li><strong>为什么要内存</strong>：CPU（<del>0.3 ns&#x2F;指令）与硬盘（</del>100,000 ns&#x2F;读）之间存在约 30 万倍速度差，内存以 ~50–100 ns 的延迟填补了这个鸿沟。</li>
+<li><strong>内存为什么易失</strong>：DRAM 依赖电容存储电荷，电容漏电 → 必须 64 ms 刷新一次 → 断电即丢，这是纯物理约束。</li>
+<li><strong>硬盘为什么非易失但慢</strong>：NAND Flash 用浮栅困住电子 → 数据保持数年，但电子注入&#x2F;擦除需高压，限制写入速度与寿命。</li>
+<li><strong>速度 vs 容量 vs 成本的三角权衡</strong>：SRAM 最快最贵（仅用于 Cache）、DRAM 居中（内存）、NAND Flash 最慢但最便宜（SSD）——三者构成完整存储层次。</li>
+</ol>
+<h1 id="内存管理背后的地址基础"><a href="#内存管理背后的地址基础" class="headerlink" title="内存管理背后的地址基础"></a>内存管理背后的地址基础</h1><p>阅读以上《内存管理背后的硬件基础》可知，程序存储在硬盘中，需要执行程序时，需要把程序从硬盘加载到内存当中。程序由指令和数据组成，这意味着需要两个区域分别存储它们，不管是存放在内存还是硬盘。<br>那么问题来了，CPU 是如何执行程序的？</p>
+<p>另外，在学习操作系统原理时，绕不开这几个地址概念：线性地址、逻辑地址、物理地址和虚拟地址。<br>在本节带着以下几个问题来学习：</p>
+<ol>
+<li>什么是线性地址？</li>
+<li>什么是物理地址？</li>
+<li>线性地址与物理地址的联系是什么？</li>
+<li>什么是逻辑地址？</li>
+<li>什么是虚拟地址？</li>
+</ol>
+<h2 id="编址与寻址"><a href="#编址与寻址" class="headerlink" title="编址与寻址"></a>编址与寻址</h2><p>首当其要的是让 CPU 知道程序的代码区域的启始地址在哪里，以及数据区域在哪里。<br>想让 CPU 知道程序在内存的具体位置，那必须先让双方规范对地址的定义，如编址和寻址。</p>
+<p><strong>如何编址？</strong><br>拟一个连续的内存空间，以一个字节为单位，按 CPU 支持的位宽<strong>连续编址</strong>，如 0x0000、0x0001、0x0002、…、0xFFFF 。在绝大多数现代计算机中，这个最小单元是 <strong>1 个字节（Byte）</strong>。可以这样理解：把内存想象成一栋巨大的公寓楼，每个 1 字节的房间都有一个门牌号。如果 CPU 的位宽是 32 位，那么它可以发出的地址范围是 <code>0x00000000</code> ~ <code>0xFFFFFFFF</code>（共 2³² &#x3D; 4,294,967,296 个地址，即 4GB 地址空间）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">地址空间（32 位 CPU）</span><br><span class="line">┌────────┬────────┬────────┬────────┬─────┬─────────────┐</span><br><span class="line">│ 0x0000 │ 0x0001 │ 0x0002 │ 0x0003 │ ... │ 0xFFFF_FFFF │</span><br><span class="line">│ 1 Byte │ 1 Byte │ 1 Byte │ 1 Byte │     │  1 Byte     │</span><br><span class="line">└────────┴────────┴────────┴────────┴─────┴─────────────┘</span><br></pre></td></tr></table></figure>
+
+<p><strong>如何寻址？</strong><br>在编址的基础上，CPU 根据程序指定的地址，往内存访问，读取指令和读写数据。例如，指令 <code>mov eax, [0x1000]</code> 的含义是：CPU 向地址 <code>0x1000</code> 发起读请求，将该处 4 字节数据加载到寄存器 <code>eax</code> 中。</p>
+<p>编址和寻址构成了 CPU 与内存通信的基础协议。接下来，从这个基础出发，逐步引入四个关键的地址概念。</p>
+<h2 id="什么是线性地址"><a href="#什么是线性地址" class="headerlink" title="什么是线性地址"></a>什么是线性地址</h2><p>线性地址与 CPU 位宽有关，确定了 CPU 地址总线的可访问内存的范围有多大。</p>
+<ul>
+<li>CPU 位宽为 32 位，则它的可访问内存的范围是 4GB ，对应的线性地址范围是 0 ~ 4GB-1Byte；</li>
+<li>CPU 位宽为 64 位，则它的可访问内存的范围是 16EB ，对应的线性地址范围是 0 ~ 16EB-1Byte。</li>
+</ul>
+<blockquote>
+<p>注意：64 位 CPU 的 16EB 是理论最大值。实际中，x86-64（AMD64）架构当前仅使用 48 位虚拟地址（线性地址），可寻址 256TB；物理地址通常为 46 位或 52 位。本文为便于理解，以理论值进行说明。</p>
+</blockquote>
+<p>一个常见的误解是：线性地址空间的大小就等于 CPU 地址总线（与内存控制器连接）的物理宽度。实际上，<strong>线性地址由 CPU 架构定义，地址总线宽度是物理实现细节</strong>。例如，Intel Pentium Pro（32 位 CPU）支持 PAE（Physical Address Extension），拥有 36 根物理地址线（可寻址 64GB 物理内存），但其线性地址空间仍然是 32 位（4GB）。</p>
+<h2 id="什么是物理地址"><a href="#什么是物理地址" class="headerlink" title="什么是物理地址"></a>什么是物理地址</h2><p>物理地址代表了 CPU 可真实访问的物理内存。其中物理内存就是 DRAM ，就比如我们熟知的 DDR4 和 DDR5 等。<br>比如说把 2GB 的 DDR4 内存条插入主板，CPU 内部集成的内存控制器会识别到它，并把它映射到相应的位置。一般来说，物理内存映射是有一定的限制，就比如说映射区域的起始位置以及范围。如下图所示，CPU 的位宽为 32 ：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-map.drawio.png"></div>  
+
+<blockquote>
+<p>注意，这不是针对某一款 CPU ，而是所有的 CPU ，不管是 32 位还是 64 位，不管是哪种架构。</p>
+</blockquote>
+<p>如图所示，内存控制器把 2GB 物理内存映射到线性地址的 0x00A0_0000~0x809F_FFFF 。即映射的起始点是 0x00a0_0000 ，且只能映射 2GB 的地址区间。其余的线性地址空间，若没有被其它的 MMIO 设备映射，则是 Invalid 线性地址空间，简称为 hole ，即空洞地址空间。</p>
+<p>此时的线性地址空间和物理地址空间是等价的（此时 CPU 的分页机制未开启）。假如 CPU 发送线性地址 0xa00000 ，内存控制器直接将此地址作为物理地址，并把该地址转换为目标 DRAM 能识别的地址，最后发送到目标 DRAM 。</p>
+<blockquote>
+<p>注意：MMIO 设备在线性地址映射的空间，是不能被 CPU 用作普通物理内存来使用，是设备自己独属的。CPU 可以通过该映射能直接访问该设备的寄存器空间。</p>
+</blockquote>
+<h2 id="什么是逻辑地址"><a href="#什么是逻辑地址" class="headerlink" title="什么是逻辑地址"></a>什么是逻辑地址</h2><p>已知程序至少由两部分组成：代码区域和数据区域。CPU 需要一边读取指令，一边读写数据，需要用到 2 个寄存器来分别记录地址。在计算机的术语中，代码区域和数据区域被称为代码段（code segment）和数据段（data segment）。</p>
+<hr>
+<p>以 X86 架构的 CPU 为例，它用 CS 和 DS 段寄存器来分别存储代码段和数据段在内存的起始地址（又称为基地址 base address ）。<br>另外，它用 IP 寄存器记录代码段内的偏移地址，指向 CPU 将要读取的下一条指令，CS 段寄存器加上 IP 寄存器组合成<strong>程序计数器 PC</strong> 。<br>还有，X86 CPU 通过指令的操作数（如 <code>mov eax, [0x1000]</code> 当中的 0x1000）作为数据段内的偏移地址，加上 DS 段寄存器记录的起始地址，即可往内存访问数据。</p>
+<table>
+<thead>
+<tr>
+<th align="left">寄存器</th>
+<th align="left">全称</th>
+<th align="left">作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>CS</strong></td>
+<td align="left">Code Segment</td>
+<td align="left">存储代码段的基地址（段选择子）</td>
+</tr>
+<tr>
+<td align="left"><strong>DS</strong></td>
+<td align="left">Data Segment</td>
+<td align="left">存储数据段的基地址（段选择子）</td>
+</tr>
+<tr>
+<td align="left"><strong>IP &#x2F; EIP &#x2F; RIP</strong></td>
+<td align="left">Instruction Pointer</td>
+<td align="left">存储代码段内的偏移，指向下一条指令</td>
+</tr>
+<tr>
+<td align="left"><strong>SS</strong></td>
+<td align="left">Stack Segment</td>
+<td align="left">存储栈段的基地址（段选择子）</td>
+</tr>
+</tbody></table>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/cpu-access-memory.drawio.png"></div>  
+
+<blockquote>
+<p>正确来说，X86 CPU 的段寄存器存储的是段选择子，段选择子指向段描述符，里面记录了段基地址、范围、权限（读、写和可执行）、特权级和一些可选项等。</p>
+</blockquote>
+<hr>
+<p>了解分段机制后，下一步是了解逻辑地址（Logical Address）的定义。<br>逻辑地址的格式为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">逻辑地址 = 段基地址 : 段内偏移地址</span><br></pre></td></tr></table></figure>
+
+<p>例如，当 CPU 执行 <code>mov eax, [0x1000]</code> 时（假设 DS 寄存器指向的段基地址为 <code>0x00A0_0000</code>）：</p>
+<ol>
+<li>取 DS 寄存器中的段基地址：<code>0x00A0_0000</code></li>
+<li>取指令中的段内偏移：<code>0x1000</code></li>
+<li>计算：<code>0x00A0_0000 + 0x1000 = 0x00A0_1000</code></li>
+<li>得到<strong>线性地址</strong> <code>0x00A0_1000</code></li>
+<li>分页机制禁用的情况下，线性地址 &#x3D; 物理地址</li>
+</ol>
+<p>这是 CPU 对一个程序的数据进行访问的一种方式。段机制限制 CPU 访问的范围，各段指针（段基地址+段内偏移地址）不能越界到其它段。</p>
+<p>这里来了一个新问题，上述的举例都是以一个程序为对象，假设物理空间内存在多个程序呢？内存的分配似乎会有很大的问题，比如说</p>
+<ul>
+<li><strong>外部碎片</strong>：程序加载和退出导致内存中出现大量不连续的小空闲块（以字节为单位），即使总空闲空间足够，也可能无法分配给新程序。</li>
+<li><strong>分配不灵活</strong>：一个程序需要按整段分配，难以支持按需增长（如动态扩展堆）。</li>
+</ul>
+<p>这些问题催生了下一节要讨论的<strong>虚拟地址</strong>和<strong>分页机制</strong>。</p>
+<h2 id="什么是虚拟地址"><a href="#什么是虚拟地址" class="headerlink" title="什么是虚拟地址"></a>什么是虚拟地址</h2><p>就现在的程序设计上讲，理论上程序确实由代码段和数据段两大部分组成。但是，一个完整的现代程序，远不止”代码段 + 数据段”这么简单。它还包含：</p>
+<table>
+<thead>
+<tr>
+<th align="left">区域</th>
+<th align="left">用途</th>
+<th align="left">特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>栈段（Stack）</strong></td>
+<td align="left">存储函数局部变量、返回地址</td>
+<td align="left">自动管理，向下增长</td>
+</tr>
+<tr>
+<td align="left"><strong>堆段（Heap）</strong></td>
+<td align="left">动态分配内存（malloc&#x2F;new）</td>
+<td align="left">手动管理，向上增长</td>
+</tr>
+<tr>
+<td align="left"><strong>代码段拆分</strong></td>
+<td align="left">按功能、冷热程度分离</td>
+<td align="left">提高缓存命中率</td>
+</tr>
+<tr>
+<td align="left"><strong>共享库映射</strong></td>
+<td align="left">多个进程共享 libc 等库</td>
+<td align="left">节省物理内存</td>
+</tr>
+<tr>
+<td align="left"><strong>文件缓存区</strong></td>
+<td align="left">文件读写缓冲</td>
+<td align="left">由操作系统管理</td>
+</tr>
+<tr>
+<td align="left"><strong>mmap 映射区</strong></td>
+<td align="left">内存映射文件</td>
+<td align="left">按需加载</td>
+</tr>
+</tbody></table>
+<p>所以一个程序就需要那么多区域，如果多个程序呢？就一股脑直接把数据放到物理内存当中？该如何管理？<br>这时候就需要把物理内存进行抽象了，我们希望每一个程序都有独属于它们自己的一个内存空间，程序”以为”自己独占整台机器的内存，程序与程序之间互不打扰。<br>这个空间叫作虚拟地址空间，虚拟地址空间的大小也是取决于 CPU 位宽，比如说 CPU 位宽为 32 位，则虚拟地址空间的大小为 4GB 。CPU 在执行当前程序时，此时它在该程序的虚拟地址空间，所以它发出的地址访问请求，都是属于虚拟地址。</p>
+<p>虚拟地址空间终究是抽象出来的，它需要一个实体来承载它的抽象，即虚拟地址需要转换为物理地址才能真正地访问到物理内存。CPU 发送的虚拟地址，是会被转换为物理地址，然后再根据此地址去访问物理内存。</p>
+<hr>
+<p>这是怎么转换的？怎么把物理内存抽象为多个虚拟地址空间？<br>这需要一个硬件模块，名为 <strong>MMU</strong>（Memory Management Unit，内存管理单元），是 CPU 内部的一个硬件模块，负责将虚拟地址转换为物理地址。它的核心机制是<strong>分页</strong>（Paging）：</p>
+<ol>
+<li>它把连续的物理内存拆分为若干个大小为 4KB 的内存块，并称为“页面”。</li>
+<li>为一个程序建立虚拟空间时，以页为单位，建立虚拟地址与物理地址之间的映射。此时需要一个页表，来记录这些映射，且每个虚拟地址空间对应一个页表。</li>
+<li>当 CPU 发送虚拟地址请求时，该虚拟地址会经过 MMU ，MMU 根据当前页表查找到对应的物理地址（物理页面地址+页内偏移地址），再把这地址发送到内存控制器，内存控制器再根据此发送到 DRAM 。</li>
+</ol>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address.drawio.png"></div>  
+
+<p>另外补充一个疑问：发送虚拟地址请求，那逻辑地址呢？是逻辑地址转换为虚拟地址？还是虚拟地址转换为逻辑地址？<br>这是分页机制中容易混淆的地方，必须对比理解：</p>
+<table>
+<thead>
+<tr>
+<th align="left">模式</th>
+<th align="left">转换路径</th>
+<th align="left">等价关系</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>分页禁用</strong>（无虚拟内存）</td>
+<td align="left">逻辑地址 → 线性地址 → <strong>直接 &#x3D; 物理地址</strong></td>
+<td align="left">线性地址 &#x3D; 物理地址</td>
+</tr>
+<tr>
+<td align="left"><strong>分页启用</strong>（有虚拟内存）</td>
+<td align="left">逻辑地址 → 线性地址（&#x3D;虚拟地址）→ <strong>MMU 转换</strong> → 物理地址</td>
+<td align="left">线性地址 &#x3D; 虚拟地址 ≠ 物理地址</td>
+</tr>
+</tbody></table>
+<p>在分页开启的情况下 CPU 是先发送逻辑地址，转换为线性地址，然后作为虚拟地址，发送到 MMU ，MMU 再把虚拟地址转换为物理地址。<br>其实在现代 CPU ，逻辑地址这个机制已经被淘汰了。在虚拟地址这个概念还没出现之前，CPU（比如 X86 ）是以逻辑地址为基础做内存管理的，就是按内存段进行管理。但问题也很显而易见，就是随着系统的运行，以字节为单位的内存碎片化会越来越严重，所以就出现虚拟地址空间这一概念。<br>而虚拟地址空间问世后，逻辑地址机制却显得不重要了，因为一个程序（进程）对应一个虚拟地址空间，使得现在的内存管理从以“内存段”为对象，变为“页表+内存页面”为对象，这就是降维打击。所以说在那时虚拟地址出现后，逻辑地址统一变为平坦模式，就是不管是代码段还是数据段，它们的范围等同于线性地址的范围。且随着后续的迭代发展，逻辑地址这一概念已被透明化，仅在系统早期初始化会用到（但还是以架构为准）。所以说，现在 CPU 发送的逻辑地址，等同于线性地址。<br>重点注意的是，有了虚拟地址后，线性地址不等于物理地址，而是：线性地址等于虚拟地址。</p>
+<p>扩展：<strong>分页如何解决碎片问题？</strong><br>分页机制将”以字节为单位的段”换成了”以 4KB 为单位的页”，这使得：</p>
+<ul>
+<li><strong>物理内存分配以页为粒度</strong>，4KB 对齐天然避免了字节级碎片。</li>
+<li><strong>虚拟地址可以连续、物理地址可以不连续</strong>。进程看到的是一段连续的虚拟地址，但实际物理页可以散布在物理内存的任何位置。这从根本上解决了外部碎片问题。</li>
+</ul>
+<h2 id="总结-1"><a href="#总结-1" class="headerlink" title="总结"></a>总结</h2><p>一个表格总结四类地址：</p>
+<table>
+<thead>
+<tr>
+<th align="left">地址类型</th>
+<th align="left">一句话定义</th>
+<th align="left">谁使用&#x2F;谁产生</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>逻辑地址</strong></td>
+<td align="left">段基地址 + 段内偏移，是程序指令中的地址形式</td>
+<td align="left">编译器&#x2F;链接器产生，CPU 执行时使用</td>
+</tr>
+<tr>
+<td align="left"><strong>线性地址</strong></td>
+<td align="left">分段转换后的连续一维地址，是地址转换的中间枢纽</td>
+<td align="left">分段单元产生</td>
+</tr>
+<tr>
+<td align="left"><strong>虚拟地址</strong></td>
+<td align="left">分页启用时等同于线性地址，是进程”眼中”的地址</td>
+<td align="left">每个进程独享</td>
+</tr>
+<tr>
+<td align="left"><strong>物理地址</strong></td>
+<td align="left">DRAM 内存条上的真实地址，是最终访存目标</td>
+<td align="left">内存控制器使用</td>
+</tr>
+</tbody></table>
+<p>关键要点：</p>
+<ol>
+<li><strong>编址</strong>决定了 CPU 能”看到”多大的空间，<strong>寻址</strong>决定了 CPU 如何”找到”具体数据。</li>
+<li><strong>线性地址</strong>是分段转换后的中间结果，其宽度由 CPU 架构位宽决定。</li>
+<li><strong>物理地址</strong>对应真实的 DRAM 内存条，由内存控制器映射到线性地址空间的特定区间。</li>
+<li><strong>逻辑地址 &#x3D; 段基地址:偏移</strong>，通过分段单元转为线性地址；现代 OS 通过平坦模式弱化了分段。</li>
+<li><strong>虚拟地址 &#x3D; 线性地址</strong>（分页启用时），通过 MMU + 页表映射到物理地址，这是现代操作系统内存管理的核心机制。</li>
+<li><strong>地址转换链</strong>：逻辑地址 → 线性地址（&#x3D;虚拟地址）→ 物理地址。分页禁用时，线性地址直接等于物理地址。</li>
+</ol>
+<h1 id="分页基础"><a href="#分页基础" class="headerlink" title="分页基础"></a>分页基础</h1><p>了解各个地址的作用后，接下来说明分页机制。在现代操作系统，内存管理的基础之一是分页机制，它让每一个用户进程都有一个独属于自己的虚拟地址空间。分页机制依靠背后的 MMU ，根据页表把虚拟地址转换为真实可访问的物理地址。那么 MMU 是怎么进行转换的？能否 1:1 映射？</p>
+<h2 id="MMU的内部结构"><a href="#MMU的内部结构" class="headerlink" title="MMU的内部结构"></a>MMU的内部结构</h2><p>借此先查看 MMU 的内部结构：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mmu-hw-struct.drawio.png"></div>  
+
+<p>它主要由两部分组成：TWU（Table Walk Unit，页表遍历单元）和 TLB（Translation Lookaside Buffer，地址变换高速缓存）。</p>
+<h2 id="MMU的子模块：TWU"><a href="#MMU的子模块：TWU" class="headerlink" title="MMU的子模块：TWU"></a>MMU的子模块：TWU</h2><p>先看 TWU ，先推理 1:1 映射的可行性。如果需要 1:1 映射，则仅需要一个页表即可。以 32 位 CPU 为例，开启分页机制后，它的线性地址等价于虚拟地址。一个物理页面的大小固定为 4KB ，即虚拟地址的低 12 位为物理页内偏移地址，高 20 位作为页表的索引。页表的表项大小为 4 字节，内容为物理页面基地址，还有一些可选项和状态，则这个页表的大小为 4Byte * (1&lt;&lt;20) &#x3D; 4MiB 。由此发现对等映射的主要缺点，就是页表也太大了，而且一个程序不可能把全部的虚拟地址空间占满。而且如果有 100 个进程，且每个进程都需要维护自己的页表，则仅页表就要吃掉 400MiB 物理内存，所以说需要多级页表存储映射关系。<br>还是以 32 位 CPU 为例，它仅使用 2 个级别的页表，级别越高表示内存的范围越大。页表的规划如下：</p>
+<ol>
+<li>各级页表的表项大小为 4 字节，表项数量为 1024 ，所以页表的大小为 4KB ，即一个物理页面的大小。</li>
+<li>把虚拟地址的 31:22 作为第二级页表（名为：页目录表）的表项索引，表项记录子级页表的物理页面基地址、可选项和状态。</li>
+<li>把虚拟地址的 21:12 作为第一级页表（名为：页表）的表项索引，表项记录物理页面基地址、可选项和状态。</li>
+</ol>
+<p>未被使用的区域不会分配物理内存，也不会建立对应表项，从而形成了一个稀疏的多级页面目录。<br>另外，由于每个进程都有自己的虚拟地址空间，即表示也有自己的页表，页表的物理页面基地址要自己保存好，需要给 MMU 定位页目录表使用。</p>
+<p>当 TWU 接收虚拟地址后，根据设定的页表级别，把虚拟地址按位拆分，以此作为各级页表的索引，在各级页表查表，最终找到对应的物理页面，再以此加上页内偏移地址，即可生成物理地址：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mmu-page.drawio.png"></div>  
+
+<p>知道怎么映射地址后，顺便提一下权限机制，已知权限包含：可执行、可读和可写，另外还有运行等级：用户态和内核态。在段机制中，这些权限和运行等级是以段为对象的。由于开启分页机制后，段机制可以说是完全透明化的了（平坦模式），所以分页机制也有一套权限和运行等级，以“页表+页面”为对象。</p>
+<h2 id="MMU的子模块：TLB"><a href="#MMU的子模块：TLB" class="headerlink" title="MMU的子模块：TLB"></a>MMU的子模块：TLB</h2><p>接下来到另一个子模块 TLB 。已知每次访问内存时，都需要经过页表查询，这样效率太慢了，所以加了一个缓存机制 TLB ，以此加快访问效率。TLB 内部的表项是 1:1 映射。继续以 32 位 CPU 为例，它的表项记录的是虚拟地址的高 20 位以及物理地址的高 20 位（即物理页面基地址）。当 CPU 发出虚拟地址时，经过 MMU 时，会先把虚拟地址的高 20 位在 TLB 中匹配。如果匹配成功，则表示 HIT ，否则为 MISS 。如果为 MISS ，则需要经过 TWU 查页表，并把物理页面基地址返回到 TLB 建立 1:1 映射。</p>
+<p>你或许会问，TLB 容量极其有限（通常几十到几百个表项），怎能覆盖程序庞大的地址空间？答案在于程序的局部性原理：</p>
+<ol>
+<li>时间局部性：刚被访问的内存，近期很可能再次被访问。</li>
+<li>空间局部性：被访问内存的相邻区域，很可能即将被访问。</li>
+</ol>
+<p>程序运行时的循环结构与顺序执行特征，使得它在某段时间内只活跃在少数几个页面上。TLB 只需缓存这些热点页面的映射，就能以极高的命中率拦截绝大部分查表请求，使得 TLB 和 Cache 相互配合，使得 CPU 更快地访问内存。</p>
+<h1 id="页表基础"><a href="#页表基础" class="headerlink" title="页表基础"></a>页表基础</h1><p>了解 MMU 的运行原理后，接下来深入了解页表基础。在《MMU的子模块：TWU》，已经知道 32 位 CPU 页表划分与使用，接下来将视角移动到 64 位 CPU ，再深入讲解页表表项是如何表示的。<br>对于 64 位 CPU ，理论上它的线性地址为 64 位，但在实际上，线性地址的位宽为 48 、56 或 64 位。开启分页机制后，虚拟地址等价于线性地址，则虚拟地址的位宽取决于线性地址的位宽。另外，物理地址的位宽理论上也是 64 位，但实际上由于架构或系列的不同，位宽也是不相同，如 43、48、56 或 64 等。</p>
+<h2 id="多级页表"><a href="#多级页表" class="headerlink" title="多级页表"></a>多级页表</h2><p>为了方便理解 64 位 CPU 的页表基础，这里以 X86-64 架构 CPU 为例，物理地址位宽和线性地址位宽都为 48 位。<br>X86-64 架构 CPU 的物理页面大小默认为 4KB ，各级别页表的大小也为 4KB 。由于它的线性地址位宽为 48 位，以及为了向后兼容，表项大小为 8 字节，则一个页表的表项数量为 512 项。对于 48 位线性地址（虚拟地址），采用 4 级页表：</p>
+<ol>
+<li>第4级（顶级）：PML4（Page-Map Level 4），在 Linux 内核中称为 PGD（Page Global Directory）</li>
+<li>第3级：PDPT（Page-Directory Pointer Table），在 Linux 内核中称为 PUD（Page Upper Directory）</li>
+<li>第2级：PD（Page Directory），在 Linux 内核中称为 PMD（Page Middle Directory）</li>
+<li>第1级（底层）：PT（Page Table），对应 PTE（Page Table Entry）</li>
+</ol>
+<p>所以说 48 位的虚拟地址被划分为 5 个部分，各自作为页表或物理页内的索引或偏移量：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mmu-page-64cpu-48linearaddr.drawio.png"></div>  
+
+<blockquote>
+<p>较新的 x86-64 硬件也支持 5 级页表以扩展虚拟地址空间，即在 PGD 和 PUD 之间增加了一个 P4D 层级，但 4 级仍是目前最主流的配置。</p>
+</blockquote>
+<h2 id="各级页表表项"><a href="#各级页表表项" class="headerlink" title="各级页表表项"></a>各级页表表项</h2><p>接下来了解各级页表项的划分，以下是页目录表、页上层表、页中间表表项的结构：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/dir-page-table-entry.png"></div>  
+
+<p>以下是页表表项的结构：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/page-table-entry.png"></div>  
+
+<p>除了 PS 位和 PAT 位不相同，其余位的作用是一致的，这里统一解释。<br>各个比特位大致可分为以下几个区域：</p>
+<ol>
+<li>物理地址区域 (Bits 12 ~ M-1)<ul>
+<li>作用：存放下一级页表的物理基地址（对于上层页表）或最终物理页面的基地址（对于底层PTE）。</li>
+<li>原理：由于页表和物理页都是 4KB 对齐的，其物理地址的低 12 位永远为 0，因此无需在页表项中存储低 12 位。硬件会自动将这些位补 0。</li>
+<li>M 的含义：图中显示为 Bits 12-(M-1)，这里的 M 代表处理器支持的最大物理地址位数（例如 52 位）。如果实际物理地址位宽不足，高位必须置 0。</li>
+</ul>
+</li>
+<li>核心控制标志位 (Bits 0 ~ 11) ，这一部分决定了页面的存在性、权限控制和缓存策略。<ul>
+<li>P (Present, Bit 0)：存在位。<code>P=1</code> 表示该页表项有效，指向的页表&#x2F;页面在物理内存中；<code>P=0</code> 表示无效，访问会触发缺页异常。</li>
+<li>R&#x2F;W (Read&#x2F;Write, Bit 1)：读写权限。<code>R/W=1</code> 表示可读可写；<code>R/W=0</code> 表示只读。</li>
+<li>U&#x2F;S (User&#x2F;Supervisor, Bit 2)：特权级权限。<code>U/S=1</code> 表示用户态（Ring 3）可访问；<code>U/S=0</code> 表示仅超级用户（内核态，Ring 0）可访问。</li>
+<li>PWT (Page Write-Through, Bit 3)：写直通缓存控制。控制该页表&#x2F;页面使用写直通还是回写缓存策略。<code>PWT=1</code> 采用写直通策略（写操作同时更新缓存和内存）；<code>PWT=0</code> 采用写回策略（仅更新缓存，必要时才写回内存）。该标志位与 PCD 互斥。</li>
+<li>PCD (Page Cache Disable, Bit 4)：缓存禁用控制。<code>PCD=1</code> 则禁止对该页表&#x2F;页面进行缓存。该标志位与 PWT 互斥。</li>
+<li>A (Accessed, Bit 5)：访问位。当处理器对该页表项指向的任何地址进行读写访问时，硬件自动将其置 1。操作系统常利用此位进行页面置换算法（如 LRU）。</li>
+<li>D (Dirty, Bit 6)：脏位。当处理器向该页表项映射的页面进行写入时，硬件自动置 1。（注：在上层页表项如 PML4E&#x2F;PML5E 中通常忽略此位或作为保留位，主要用于底层的 PTE 或大页映射）。</li>
+<li>PS (Page Size, Bit 7)：页面大小标志（各级页表项最重要的区别点，详见下文分级解释）。</li>
+<li>PAT (Page Attribute Table)：页属性表索引位（页表专属）。与处理器内部的PAT模型一起工作，为该页选择特定的内存类型（如不可缓存、写组合等），提供比 PWT&#x2F;PCD 更灵活的缓存控制。</li>
+<li>G (Global, Bit 8)：全局页标志。通常用于底层 PTE，标记该页面为全局页面，在进程切换（CR3 寄存器更新）时不刷新 TLB 中的对应项。</li>
+<li>AVL (Available, Bits 9~11 等)：可用位。供操作系统软件自定义使用，硬件忽略这些位。</li>
+</ul>
+</li>
+<li>扩展与保留区域 (高位)<ul>
+<li>Protection Key (Bits 59~62 等)：保护键。用于更细粒度的内存权限控制（需 CR4.PKE&#x3D;1）。</li>
+<li>XD&#x2F;NX (Execute Disable, Bit 63)：禁止执行位。如果置 1，则不允许从该页表项映射的物理页面取指令执行，这是防止缓冲区溢出攻击（如 stack execution）的关键安全特性。</li>
+</ul>
+</li>
+</ol>
+<h3 id="关键区别：PAT-位与-PS-位"><a href="#关键区别：PAT-位与-PS-位" class="headerlink" title="关键区别：PAT 位与 PS 位"></a>关键区别：PAT 位与 PS 位</h3><p>PAT 位是页表（最底层页表）专属的，而 PS 位是大于一级页表所用的，作用是映射大页内存。但是页表层级的不同，它们的功能有明显区别：</p>
+<ol>
+<li>PML5E (Page Map Level 5 Entry) &amp; PML4E (Page Map Level 4 Entry) ：PS 位必须为 0（作为保留位）。这意味着不能在第 5 级或第 4 级就停止翻译映射大页，必须继续往下走。</li>
+<li>PDPTE (Page Directory Pointer Table Entry)：如果 <code>PS=1</code>，则硬件不再去查找下一级页表，而是认为这是一个 <strong>1GB 大页映射</strong>。此时，地址字段直接指向 1GB 物理页的基地址，虚拟地址的低 30 位作为页内偏移量。PDPTE 中的 D (Dirty) 位和 G (Global) 位在大页映射（PS&#x3D;1）时生效。</li>
+<li>PDE (Page Directory Entry)：如果 <code>PS=1</code>，则硬件不再去查找下一级页表，而是认为这是一个 <strong>2MB 大页映射</strong>。此时，地址字段直接指向 2MB 物理页的基地址，虚拟地址的低 21 位作为页内偏移量。PDE 中的 D (Dirty) 位和 G (Global) 位在大页映射（PS&#x3D;1）时生效。</li>
+</ol>
+<h3 id="权限与运行等级的影响范围"><a href="#权限与运行等级的影响范围" class="headerlink" title="权限与运行等级的影响范围"></a>权限与运行等级的影响范围</h3><p>知道怎么映射地址后，顺便说一下权限问题，已知权限包含：可执行、可读和可写。在段机制中，这些权限是以段为对象的。由于开启分页机制后，段机制可以说是完全透明化的了（平坦模式），所以分页机制也有一套权限。分页机制的权限是以“页表+页面”为对象。</p>
+<ul>
+<li>目录页表（PML4、PDPT 和 PD）内的表项记录的是下一级页表，则表示一个表项的权限影响着该表项对应的大块内存空间。</li>
+<li>页表（PT）内的表项记录的是物理页面，则表示一个页表表项对应的是 4KB 内存空间，表项内的权限对应着 4KB 内存空间。</li>
+</ul>
+<p>不同架构对权限的规则也不同，在 X86 架构，任何一级只读则页面只读，所有级需为都为可读写才能可写。</p>
+<p>还有，页表当中还有运行等级，不管是目录页表还是页表，每个表项都有一个标志位来表示运行等级，且一般分为用户态进程可访问和不可访问（内核态可访问）。当目录页表&#x2F;页表内的表项设为仅内核态可访问，则表示表项内包含的内存空间都被设为仅内核态可访问。当 CPU 运行等级为用户态时，无法访问这块内存空间。比如说我把某一个 PDPT 表项设为仅内核态可访问，则 CPU 的运行等级必须是内核态才能访问它对应的 1GB 内存空间。</p>
+<h1 id="虚拟地址空间"><a href="#虚拟地址空间" class="headerlink" title="虚拟地址空间"></a>虚拟地址空间</h1><p>了解分页基础后，接下来了解虚拟地址空间地布局。已知 Linux 任务分为两种：用户进程和内核线程。<br>用户进程有它们自己的用户空间，内核线程则集中在内核层运行。用户进程有时会调用系统调用或因为中断（包括异常）陷入内核态（CPU运行等级），进入内核层。但是内核线程只能在内核空间运行，禁止在用户空间运行。<br>所以，虚拟地址空间的基础布局如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-space.drawio.png"></div>  
+
+<p>由于每个进程都维护自己的虚拟地址空间，所以每当新建（或克隆）一个进程时，会把内核空间对应的一级页表，该页表记录内核空间所对应的虚拟地址空间范围，所对应的表项复制到新进程的页目录表内。<br>所以说每个进程的页表，都记录着同一个内核空间。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-user-kernel.drawio.png"></div>  
+
+<h2 id="32位CPU的虚拟地址空间布局"><a href="#32位CPU的虚拟地址空间布局" class="headerlink" title="32位CPU的虚拟地址空间布局"></a>32位CPU的虚拟地址空间布局</h2><p>以 32 位 CPU 为例，虚拟地址空间的大小是 4G 。其中 3GB 作为用户空间，1GB 作为内核空间。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-space-32cpu.drawio.png"></div>  
+
+<h2 id="64位CPU的虚拟地址空间布局"><a href="#64位CPU的虚拟地址空间布局" class="headerlink" title="64位CPU的虚拟地址空间布局"></a>64位CPU的虚拟地址空间布局</h2><p>对于 64 位 CPU ，其线性地址空间，即虚拟地址空间的大小为 16EB 。但由于架构和系列不同，物理地址总线位宽并不只是 64 位，而是 48 位、56 位或 64 位。<br>对于物理地址总线位宽 48 位或 56 位，虚拟地址空间并不能完全利用。这种类型的 CPU 使用 Canoncial Address 技术，把用户空间移动到以虚拟地址空间的底部为起始的位置，把内核空间移动到到以虚拟地址空间的顶部为结束的位置。</p>
+<p>对于物理地址总线位宽 48 位，用户空间和内核空间的大小各为 128 TB ，即 (2^48) &#x2F; 2 Bytes 。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-space-64cpu-48wide.drawio.png"></div>  
+
+<p>对于物理地址总线位宽 56 位，用户空间和内核空间的大小各为 32 PB，即 (2^56) &#x2F; 2 Bytes 。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-space-64cpu-56wide.drawio.png"></div>  
+
+<p>对于物理地址总线位宽 64 位，用户空间和内核空间的大小各为 8EB ，即按 1:1 拆分，Canoncial Address 就不存在了。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/virtual-address-space-64cpu-64wide.drawio.png"></div>  
+
+<h2 id="用户空间的内部划分"><a href="#用户空间的内部划分" class="headerlink" title="用户空间的内部划分"></a>用户空间的内部划分</h2><p>用户空间存储一个进程在用户态使用的内存，包含了多个区域：.text 、.data、.bss、Heap、MMAP 和 Stack ：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/user-space.drawio.png"></div>  
+
+<p>看以下讲解：</p>
+<ul>
+<li>.text 段：存储的是经过汇编后的机器指令</li>
+<li>.data 段：存储已初始化的非零全局变量和非零静态局部变量</li>
+<li>.bss 段：存储初始化为零的全局变量和静态局部变量</li>
+<li>Heap ：用于存储调用 malloc() 获取动态内存分配的区域</li>
+<li>MMAP ：用于调用 mmap() 获取大块内存的区域</li>
+<li>Stack ：用于存储非静态局部变量、函数返回地址和函数内栈段地址</li>
+</ul>
+<h2 id="内核空间的内部划分"><a href="#内核空间的内部划分" class="headerlink" title="内核空间的内部划分"></a>内核空间的内部划分</h2><p>内核空间存储内核线程和进程在内核态使用的内存，包含了多个区域：线性映射区、VMALLOC映射区、VMLINUX、Module映射区、固定映射区、临时映射区和永久映射区。各架构的不同，内核空间的布局也不同，这里以 X86 架构为例：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/kernel-space.drawio.png"></div>  
+
+<p>看以下讲解：</p>
+<ul>
+<li>线性映射区：把物理内存 1:1 直接映射到该区域当中，方便内核管理与使用</li>
+<li>VMALLOC 映射区：给内核提供大块连续的虚拟内存</li>
+<li>VMLINUX ：内核镜像映射区，方便内核访问它自己本身的代码和数据</li>
+<li>Module 映射区：为内核模块提供所需的内存区域</li>
+<li>固定映射区：为特定的内核子系统提供的内存区域</li>
+<li>临时映射区：为内核临时映射特定的物理内存和 MMIO ，如调用 ioremap() 和 memremap()</li>
+<li>永久映射区：为内核提供从编码阶段到运行阶段可使用的内存</li>
+</ul>
+<h1 id="物理地址空间"><a href="#物理地址空间" class="headerlink" title="物理地址空间"></a>物理地址空间</h1><p>了解虚拟地址空间后，下一步是了解物理地址空间的布局和规划。<br>CPU 通过地址总线发出连续的二进制地址（即物理地址），内存控制器接收后将其解释为具体的存储单元（DRAM 单元或设备寄存器）。这种按字节编号的线性空间就是物理地址空间（Physical Address Space）。它是 CPU 能够直接访问的所有存储单元的集合，也是操作系统管理物理内存与设备的基础。<br>CPU 引出物理地址总线，并连接到内存控制器。然后与内存控制器约定俗成，按字节进行编址，如 0x0000 、0x0001 、0x0002 、…、0xFFFF 。CPU 即可发送这类物理地址去访问物理地址空间。</p>
+<h2 id="物理地址空间的映射"><a href="#物理地址空间的映射" class="headerlink" title="物理地址空间的映射"></a>物理地址空间的映射</h2><p>对于 32 位 CPU ，物理地址总线位宽一般为 32 位，则物理地址空间的大小为 4GB 。</p>
+<blockquote>
+<p>Intel 从 Pentium Pro 开始引入 PAE 机制，允许 32 位 CPU 通过页表扩展访问 36 位物理地址（最大 64 GiB）。</p>
+</blockquote>
+<p>对于 64 位 CPU ，物理地址总线位宽为 48 、56 或 64 位。则物理地址空间的大小分别是 256TB 、64PB 或 16EB 。</p>
+<p>在一个电脑主板，连接着 CPU 、DDR 、硬盘和输入输出设备。<br>把 DDR 插上主板后，被内存控制器识别，并映射到物理地址空间内，用于存放临时数据，CPU 通过发出物理地址来访问。<br>另外，DDR 在物理地址空间的映射起始和范围，取决于内存控制器的定义。<br>在 X86 架构，在系统上电期间，BIOS 会识别 DDR 的可用范围，并把结果作为 e820 图记录在内存中，以此给操作系统识别。<br>在 ARM64 架构，那可谓是百家齐放了。在嵌入式领域，可以使用设备树记录，或者在 eMMC（或 Nand Flash）额外划分一段空间用于存储内存信息，这样就能在操作系统初始化期间获取到内存信息。在个人 PC 或服务器领域，则是使用 UEFI 固件和 ACPI 表来记录内存信息，在操作系统初始化期间获取。</p>
+<p>那么 CPU 是如何控制 I&#x2F;O 设备？现代的做法是把 I&#x2F;O 设备的寄存器集，通过 MMIO 映射到物理地址空间。CPU 可直接发出物理地址，即可访问指定的设备。<br>能通过 MMIO 映射物理地址的设备分为两类：</p>
+<ol>
+<li>外部设备（PCI&#x2F;PCIe）：如 GPU、网卡、NVMe SSD。每个 PCIe 功能（Function）都有一个或多个 BAR（Base Address Register），其中保存该设备需要映射的物理地址区间大小与类型（Memory 或 I&#x2F;O）。系统 firmware 在枚举总线时给每个 BAR 分配物理地址。</li>
+<li>内部设备（集成在 SoC&#x2F;芯片组内）：如 CPU 内部的 APIC（高级可编程中断控制器）、计时器、GPIO 等，其寄存器也被映射到特定物理地址，由 SoC 手册定义。</li>
+</ol>
+<p>所以说，能映射到物理地址空间的就三种：DDR 、外部设备和内部设备。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-map-full.drawio.png"></div>  
+
+<p>也由此可知，真实可用的物理内存只是作为物理地址空间的一部分，设备的寄存器集也需要映射到物理地址空间，以此方便供给 CPU 访问。</p>
+<p>还有，如果一块连续的 DDR 内存无法在物理地址空间连续映射，就比如说有一部分已被 MMIO 映射，这时会用到 Reclaim 技术，把剩余的物理内存映射到空闲区域。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-ddr-map.drawio.png"></div>  
+
+<h2 id="页面帧的划分"><a href="#页面帧的划分" class="headerlink" title="页面帧的划分"></a>页面帧的划分</h2><p>Linux 将整个物理地址空间按固定大小（通常 4 KiB）切分为连续的物理页面（page frames），并从 0 开始为每个页面分配一个唯一的编号，即页帧号（PFN，Page Frame Number）。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">PFN = 物理地址 &gt;&gt; PAGE_SHIFT（对于 4 KiB，PAGE_SHIFT = 12）</span><br></pre></td></tr></table></figure>
+<p>例如：物理地址 0x0000_1000 → PFN &#x3D; 1。</p>
+<p>这样划分的目的是：</p>
+<ol>
+<li>统一管理单元：无论是分配、回收、换出还是 DMA，都以 page 为单位操作。</li>
+<li>伙伴系统（Buddy System）：将连续的 PFN 组织成不同阶数的链表，实现高效分配与合并，避免外部碎片。</li>
+<li>虚拟地址 -&gt; 物理地址转换：MMU 通过页表将虚拟地址映射到 PFN，操作系统借此实现进程隔离与按需分配。</li>
+</ol>
+<h1 id="Zone"><a href="#Zone" class="headerlink" title="Zone"></a>Zone</h1><p>在上一节《物理地址空间》可知，一个物理地址空间包含：DRAM（DDR）、内部设备 MMIO 和外部设备 MMIO 。在 Linux 当中，在物理地址空间按 4KB 大小切分连续的物理页面，从 0 开启连续编码作为 PFN 。它把能作为普通内存使用的物理内存页面使用 <code>struct page</code> 描述，这类内存还称作 managed_pages ，或 OSMEM ，能使用 pfn_to_page() 和 page_to_pfn() 分别获取 <code>struct page</code> 描述符和 PFN 。<br>注意并不是所有的物理内存都被系统管理，有一部分内存是专门给设备使用的，这类内存不能用 <code>struct page</code> 描述，而是作为系统预留内存，称作 memblock_reserve ，或 RSVDMEM ，用户可以调用 memremap() 和 ioremap() ，使用 PFN 转换为物理地址作为它们的参数。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-device-and-os-used.drawio.png"></div>  
+
+<p>根据此引出 Zone 概念。Zone 划分因 CPU 架构的不同，以及设备访问能力不同而不同。</p>
+<h2 id="X86-架构的-Zone-划分"><a href="#X86-架构的-Zone-划分" class="headerlink" title="X86 架构的 Zone 划分"></a>X86 架构的 Zone 划分</h2><p>先从设备访问能力开始，除了 CPU 能访问物理内存之外，设备也能使用 DMA 技术访问物理内存。从计算机发展以来，设备能访问的物理地址空间的范围越来越广，从 SCSI 老式设备能访问物理地址空间的前 16MB 区域，然后到能访问前 4GB 区域，再到现在能访问所有的物理地址空间。Linux 根据这些设备访问能力，把物理地址空间划分为不同的区域，物理地址空间的前 16MB 的区域是 ZONE_DMA ；物理地址空间 16MB~4GB 的区域是 ZONE_DMA32 。这样做的目的是为了向下兼容，老式设备因为物理限制只能访问低端内存。</p>
+<p>接下来是根据 CPU 位宽和物理地址空间位宽，把物理地址空间进行再划分。</p>
+<ul>
+<li>在 32 位 CPU ，物理地址空间位宽也是 32 位，内核空间的大小被 Linux 设定为 1GB 。Linux 无法把所有可用的物理内存直接映射到内核空间。内核空间的线性映射区的大小设定为 896MB ，剩余 128MB 区域用于 VMALLOC 映射区、Module 映射区、临时映射区和固定映射区等。那么把 16MB~896MB 的物理地址空间作为 ZONE_NORMAL（不与 ZONE_DMA 叠加），896MB 以上的空间则被作为 ZONE_HIGHMEM 。当 Linux 想要在内核空间映射 896MB 以上的物理地址空间时，可以调用 kmap()&#x2F;kmap_atomic() ，从 ZONE_HIGHMEM 区域获取内存，并映射到内核空间的永久&#x2F;固定映射区。注意，在 32 位 x86 系统中，不存在 ZONE_DMA32（这是 64 位系统为了兼容 32 位 DMA 设备才引入的）。</li>
+</ul>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone-x86-32bit.drawio.png"></div>  
+
+<ul>
+<li>在 64 位 CPU ，假设物理地址空间的位宽为 48 位，内核空间的大小设定为 128TB 。Linux 可以把所有可用的物理内存直接映射到内核空间，可以直接把对应的物理地址空间作为 ZONE_NORMAL ，但是不与 ZONE_DMA 和 ZONE_DMA32 叠加，并取消 ZONE_HIGHMEM 。</li>
+</ul>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone-x86-64bit.drawio.png"></div>  
+
+<h2 id="ARM-架构的-Zone-划分"><a href="#ARM-架构的-Zone-划分" class="headerlink" title="ARM 架构的 Zone 划分"></a>ARM 架构的 Zone 划分</h2><p>然后到 ARM 架构，ZONE_DMA 的划分比 X86 架构的灵活很多，这要根据芯片原厂对物理地址空间的划分而确定的。<br>有些芯片原厂并不划分 ZONE_DMA 和 ZONE_DMA32 ，又或者根据 SoC 内部的主控进行划分，且仅划分在 ZONE_DMA ，范围并不仅仅是 16MB ，而是更大，一般在 4GB 以内。</p>
+<p>在 ARM 架构的 32 位 CPU ，以下以全志 T153 为例。它并不划分 ZONE_DMA 和 ZONE_DMA32 ，仅根据物理内存容量以及内核空间的线性映射区范围，划分出 ZONE_NORMAL 和 ZONE_HIGHMEM ：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone-arm.drawio.png"></div>  
+
+<p>在 ARM 架构的 64 位 CPU ，以下以瑞芯微 RK3588 为例。它划分了 ZONE_DMA ，范围是 0x0020_0000<del>0xFFFF_FFFF ，说明这一范围内有物理内存映射到这里，而且专门给设备使用的。由于内核空间的线性映射区能覆盖整个物理内存，则不需要 ZONE_HIGHMEM ，把 0x0001_0000_0000</del>0x0002_FFFF_FFFF 作为 ZONE_NORMAL 。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone-arm64.drawio.png"></div>  
+
+<p>具体可执行命令 <code>cat /proc/iomem</code> 进行对照：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">0010f000-0010f0ff : 10f000.sram sram@10f000</span><br><span class="line">00200000-083fffff : System RAM</span><br><span class="line">  00410000-028dffff : Kernel code</span><br><span class="line">  028e0000-0308ffff : reserved</span><br><span class="line">  03090000-035affff : Kernel data</span><br><span class="line">  08300000-0834efff : reserved</span><br><span class="line">09400000-efffffff : System RAM</span><br><span class="line">  10000000-1fffffff : reserved</span><br><span class="line">  e9e00000-edf24fff : reserved</span><br><span class="line">fb000000-fb1fffff : fb000000.gpu</span><br><span class="line">fc00c100-fc3fffff : fc000000.usb usb@fc000000</span><br><span class="line">...</span><br><span class="line">fee80000-fee9ffff : fee80000.phy phy@fee80000</span><br><span class="line">ff001000-ff0effff : ff001000.sram sram@ff001000</span><br><span class="line">100000000-1ffffffff : System RAM</span><br><span class="line">  100000000-101ffffff : reserved</span><br><span class="line">2f0000000-2ffffffff : System RAM</span><br><span class="line">  2f6060000-2fedfffff : reserved</span><br><span class="line">  2fee7b000-2fee7bfff : reserved</span><br><span class="line">  2fee7d000-2fee7ffff : reserved</span><br><span class="line">  2fee80000-2fee91fff : reserved</span><br><span class="line">  2fee92000-2fee92fff : reserved</span><br><span class="line">  2fee93000-2ffffffff : reserved</span><br></pre></td></tr></table></figure>
+
+<h2 id="额外区域"><a href="#额外区域" class="headerlink" title="额外区域"></a>额外区域</h2><p>另外，Linux 当中还有 ZONE_MOVABLE 和 ZONE_DEVICE 区域，接下来讲解这两个区域。</p>
+<h3 id="ZONE-MOVABLE"><a href="#ZONE-MOVABLE" class="headerlink" title="ZONE_MOVABLE"></a>ZONE_MOVABLE</h3><p>先从 ZONE_MOVABLE 开始，它对应的中文名是“可移动内存域”。它是一个<strong>伪内存域</strong>，意思是该区域并不在系统初始化阶段，在物理地址空间中划分。它的作用是划分一个可移动的物理页面，与不可移动的页面隔开，用于支持<strong>内存热插拔</strong>和<strong>大页分配</strong>。</p>
+<ol>
+<li>内存热插拔：这对于服务器来说很常见了。当系统在运行期间，维护人员插入一条内存条，内存控制器识别到这条内存条，并映射到物理地址空间。系统因为热插拔中断识别到有新可用的物理内存区域，优先把该区域划分到 ZONE_NORMAL ，然后按比例或按需求显式划分为 ZONE_MOVABLE 。当然，如果需要把该内存条拔出，在此之前需要把对应的 ZONE_MOVABLE 内已被分配的页面迁移到其它空闲的区域。有了这个 ZONE_MOVABLE ，能大幅提高内存条下线的成功率。</li>
+<li>大页分配：这对于服务器来说也很重要。由于 4 级或 5 级页表查表较慢，而且 TLB 缓存容量有限，所以就需要内存大页来缓解这个问题。但是随着系统的运行，因为内存碎片（如以 4KB 页面为对象的内存碎片）大页的分配可能会越来越困难。这时就需要内存页面迁移机制： Compaction（内存规整），把可移动的页面迁移，空出连续的物理页面形成内存大页。为了方便管理，Linux 把可移动页面集中在 ZONE_MOVABLE 。当进程需要内存大页时，优先从 ZONE_MOVABLE 获取，并进行 Compaction（内存规整），把零散不连续的可移动物理页面迁移，形成连续的物理页面以作为内存大页，从而间接提高大页分配的成功率。</li>
+</ol>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone_movable-x86-64bit.drawio.png"></div>  
+
+<h3 id="ZONE-DEVICE"><a href="#ZONE-DEVICE" class="headerlink" title="ZONE_DEVICE"></a>ZONE_DEVICE</h3><p>ZONE_DEVICE 区域更为特殊，多数在服务器上使用。它用于管理那些<strong>行为不同于常规 DRAM 的内存区域</strong>。这些区域不是传统意义上的内存，而是<strong>以内存方式访问的设备存储</strong>，如持久内存（PMEM）、GPU 显存、CXL 扩展内存等通过 MMIO 映射到物理地址空间。内核通过 devm_memremap_pages() 为这些设备内存建立 <code>struct page</code>，并以 ZONE_DEVICE 进行特殊管理。CPU 可以像访问普通 DRAM 一样直接用 load&#x2F;store 指令读写，而不是通过 MMIO 的 readl&#x2F;writel 原语去操作设备寄存器。</p>
+<p>典型设备类型为：</p>
+<table>
+<thead>
+<tr>
+<th align="center">设备类型</th>
+<th align="left">说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">持久内存 PMEM（Persistent Memory）</td>
+<td align="left">如 Intel Optane DC Persistent Memory，断电后数据不丢失</td>
+</tr>
+<tr>
+<td align="center">GPU 显存映射</td>
+<td align="left">通过 HMM（Heterogeneous Memory Management）将 GPU 显存映射到进程地址空间</td>
+</tr>
+<tr>
+<td align="center">DEVDAX 设备</td>
+<td align="left">以 DAX 方式直接访问的字符设备内存</td>
+</tr>
+<tr>
+<td align="center">CXL 内存</td>
+<td align="left">通过 CXL 总线扩展的异构内存</td>
+</tr>
+</tbody></table>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/phymem-zone_device-x86-64bit.drawio.png"></div>  
+
+<h1 id="UMA和NUMA"><a href="#UMA和NUMA" class="headerlink" title="UMA和NUMA"></a>UMA和NUMA</h1><p>在现代计算机架构中，CPU 访问内存的速度取决于 CPU 和内存之间的距离和带宽。如果 CPU 和内存之间的距离越近，则速度越快；如果 CPU 和内存之间的带宽越大，则速度越快。<br>UMA 和 NUMA 是现代操作系统内存架构设计的典型。UMA 的全称是 Uniform Memory Access ，一致性内存访问，每个 CPU 都走同一个总线去访问内存；NUMA 的全称是 Non-Uniform Memory Access ，非一致性内存访问，多个 CPU 形成多个簇，每一个簇都有一条总线连接着本地内存，并与其它总线互联，访问其它簇的本地内存（即访问远端内存）。</p>
+<h2 id="UMA"><a href="#UMA" class="headerlink" title="UMA"></a>UMA</h2><p>先从 UMA 开始讲起，UMA 的主要特点是每个 CPU 访问内存的时延和带宽是一致的，这使得操作系统的内存管理能方便管理一大片内存区域。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/UMA.drawio.png"></div>  
+
+<p>这个内存架构多数用在嵌入式和标准配置的个人 PC 。这个架构有一个很明显的缺点，如果 CPU 个数越来越多，让多个 CPU 走同一条总线会导致拥堵，速率变慢。所以 NUMA 架构出现了。</p>
+<h2 id="NUMA"><a href="#NUMA" class="headerlink" title="NUMA"></a>NUMA</h2><p>NUMA 是把多个 CPU 形成多个簇，每一个簇都有一条自己的总线去连接同一个物理地址空间，把物理地址空间分为多个 NUMA NODE ，每一个簇都有自己的 NUMA NODE 以作为自己的本地内存（Local Memory），并与其它簇的总线互联，以此访问其它簇的本地内存。对于一个簇来说，它有自己的本地内存，则其它的非本地内存则称为远端内存（Remote Memory）。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/NUMA.drawio.png"></div>  
+
+<p>一个簇访问自己的本地内存是最快的，因为它与本地内存之间的距离最近，延迟很小。但如果访问远端内存，它与内存的距离越远，延迟越大，速率越慢。NUMA NODEs 之间的距离称为 NUMA Distance 。以 NUMA NODE0 为例，它与 NUMA NODE1 之间的距离最近，但与 NUMA NODE2 之间的距离最远。</p>
+<p>接下来与 Zone 结合，以 X86_64 架构为例：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/NUMA-Zone.drawio.png"></div>  
+
+<p>Zone 还是以设备访问能力和 CPU 架构进行划分。见以上例图，这使得：</p>
+<ol>
+<li>NUMA NODE0 的本地内存存在三个 Zone ：ZONE_DMA、ZONE_DMA32 以及 ZONE_NORMAL 。</li>
+<li>NUMA NODE1 的本地内存存在一个 Zone ：ZONE_NORMAL 。</li>
+<li>NUMA NODE2 的本地内存存在三个 Zone ：ZONE_NORMAL、ZONE_DEVICE 以及 ZONE_MOVABLE 。</li>
+</ol>
+<p>当一个任务 TASK-A 运行在 CPU1 时，当需要获取内存时优先在本地内存获取，如果无空闲内存，或者所需的内存大小无法在本地内存中获取，则尝试在隔壁 NUMA NODE 获取内存：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/NUMA-Zone-Task_A-alloc-memory.drawio.png"></div>  
+
+<p>如果 TASK-A 从远端内存获取到内存，那么执行效率会大打折扣。所以当系统检测到它所属的本地内存有空闲内存后，则尝试把对应的内存页面迁移回本地内存。这个机制叫作 NUMA Balancing 。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/NUMA-Zone-Task_A-alloc-memory1.drawio.png"></div>  
+
+<p>可以使用 <code>cat /proc/zoneinfo</code> 查看基于 NUMA 节点的 Zone 信息。</p>
+<h1 id="Linux内存模型"><a href="#Linux内存模型" class="headerlink" title="Linux内存模型"></a>Linux内存模型</h1><p>接下来初步了解 Linux 是如何管理物理内存。但在此之前，根据以上的知识点做一个简单的回顾。<br>已知在物理地址空间，有 DRAM 映射、内部设备 MMIO 映射和 外部设备 MMIO 映射，剩余的地址空间则称为空洞。Linux 把物理地址空间按 4KB 大小切分为连续的物理页面，对每一个物理页面并进行编号，称为物理页帧号 PFN 。对于真实可用的物理内存，即能被 Linux 作为普通内存管理且不专属于任何设备的物理内存，使用 <code>struct page</code> 来描述并管理它们。</p>
+<h2 id="平坦内存模型（FLATMEM）"><a href="#平坦内存模型（FLATMEM）" class="headerlink" title="平坦内存模型（FLATMEM）"></a>平坦内存模型（FLATMEM）</h2><p>在早期的计算机系统，物理内存的大小为 16~256MB ，物理内存能连续映射到物理地址空间，中间没有或极少被空洞和 MMIO 映射打断连续，且使用 UMA 架构。Linux 采用平坦内存模型（FLATMEM）来管理 <code>struct page</code> ，把所有的 <code>struct page</code> 存储在一个名为 mem_map[] 的数组，这样就能方便地管理物理内存页面。<br>如果想要根据物理地址获取到对应的 <code>struct page</code> ，先把物理地址转换为 PFN（物理地址逻辑右移 12 位得出），然后把 PFN 作为 mem_map[] 的索引，即可在 mem_map[] 获取到对应的 <code>struct page</code> 。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mm-flatmem-phyaddr-to-page.drawio.png"></div>  
+
+<p>在 Linux 的实现中，使用宏 PHYS_PFN(x) 把物理地址转换为 PFN ，使用 pfn_to_page(PFN) 即可获取到对应的 <code>struct page</code> 描述符。</p>
+<p>对应的，可使用 page_to_pfn() ，把 <code>struct page</code> 描述符在 mem_map[] 的索引作为 PFN 。</p>
+<h2 id="非连续内存模型（DISCONTIGMEM）"><a href="#非连续内存模型（DISCONTIGMEM）" class="headerlink" title="非连续内存模型（DISCONTIGMEM）"></a>非连续内存模型（DISCONTIGMEM）</h2><p>随着计算机的发展，物理内存的越来越大，同时设备的功能也越来越强大，陆续使用 MMIO 把设备寄存器和内存映射到物理地址空间。此时的物理内存由于容量较大，以及设备 MMIO 映射的存在，可能并不会连续地映射到物理地址空间。Linux 采用的平坦内存模型逐渐变得不再适用，数组 mem_map[] 内部存在一到多个稀疏的 Invalid 区域，从而造成内存资源的浪费：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mm-flatmem-mmio-and-phymem.drawio.png"></div>  
+
+<p>恰巧那时 NUMA 架构逐步流行，Linux 根据此把平坦内存模型转换为非连续内存模型（DISCONTIGMEM）。根据各 NUMA NODE 的起始物理地址和范围，把 mem_map[] 数组进行拆分，让每个 NUMA NODE 各自维护自己的 node_mem_map[] 数组，以此<strong>缓解</strong>内存资源的浪费：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mm-DISCONTIGMEM-NUMA-ZONE.drawio.png"></div>  
+
+<p>如果想要根据物理地址获取到对应的 <code>struct page</code> ，先把物理地址转换为 PFN（物理地址逻辑右移 12 位得出），然后根据自身的编号查询它是属于哪个 NUMA NODE ，找到对应的 node_mem_map[] 数组，把 PFN 减去 NUMA NODE 的起始 PFN 来作为该数组的索引，即可在 node_mem_map[] 获取到对应的 <code>struct page</code> 。</p>
+<p>在 Linux ，用户使用 page_to_pfn()&#x2F;pfn_to_page() 即可获取 pfn 和 page ，以上操作已被这些宏封装好了。</p>
+<p>其实看以上的例图可知，NUMA NODE1 的 node_mem_map[] 数组内因为 MMIO 映射，依然有稀疏的 Invalid 区域，还是无法从根源上解决早已在平坦内存模型存在的问题。所以现在引出稀疏内存模型（SPARSEMEM）来彻底解决这个问题。</p>
+<h2 id="稀疏内存模型（SPARSEMEM）"><a href="#稀疏内存模型（SPARSEMEM）" class="headerlink" title="稀疏内存模型（SPARSEMEM）"></a>稀疏内存模型（SPARSEMEM）</h2><p>Linux 把物理内存按 128MB 大小切分多个区域，这个区域称为 Memroy Section ，一个 Memroy Section 对应一个 mem_map[] 数组。Linux 默认使用二维数组来管理 Memory Section 。它的管理机制和分页机制的多级页表类似，</p>
+<ol>
+<li>先计算在当前系统当中有多少个 Memory Section ，物理地址空间的位宽（如 48 位）减去一个 Memory Section 的位宽（一般为 27 位）得出 <code>SECTIONS_SHIFT</code> ，数值 1 左移 <code>SECTIONS_SHIFT</code> 位即可得出 Memory Section 的个数 <code>NR_MEM_SECTIONS</code> 。</li>
+<li>计算一个物理页面能存储多少个 Memory Section 描述符，得出二维数组的元素个数，并记录在 <code>SECTIONS_PER_ROOT</code> 。</li>
+<li><code>NR_MEM_SECTIONS</code> 向上整除 <code>SECTIONS_PER_ROOT</code> ，得出一维数组的元素个数，并记录在 <code>NR_SECTION_ROOTS</code> 。</li>
+<li>根据 <code>NR_SECTION_ROOTS</code> 和 <code>SECTIONS_PER_ROOT</code> 即可新建一个 mem_section[] 二维数组，来管理所有的 Memory Section 。<ul>
+<li>一维数组的数据类型为 Memory Section 描述符指针，指向存储其本体的内存页面的虚拟基地址。</li>
+<li>二维数组的数据类型为 Memory Section 描述符，它的容量大小等价于一个物理页面。</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>如果内存容量不是很大，可以改用一维数组来管理 Memory Section ，这里不赘述。</p>
+</blockquote>
+<p>现在一个 Memory Section 对应一个 mem_map[] 数组，该数组更名为 section_mem_map[] 。<br>根据物理地址找到对应的 <code>struct page</code> 需要进行以下步骤：</p>
+<ol>
+<li>把物理地址转换为 PFN ，具体实现为：把物理地址右移 12 位得出 PFN 。</li>
+<li>根据 PFN 找到对应的 Memory Section ，具体实现为：把 PFN 右移 (27-12) 位得出 Memory Section 的编号 ID 。</li>
+<li>根据 Memory Section 的 ID 在 mem_section[] 二维数组查找对应的描述符。<ol>
+<li>Memory Section ID 除以 <code>SECTIONS_PER_ROOT</code> ，得出一维数组的索引，找到二维数组的基地址。</li>
+<li>Memory Section ID 和 <code>SECTIONS_PER_ROOT-1</code> 进行与操作（&amp;），得出二维数组的索引，找到 Memory Section 描述符。</li>
+</ol>
+</li>
+<li>Memory Section 描述符的字段 <code>section_mem_map</code> 存储着 section_mem_map[] 数组的基地址和状态，它和 <code>SECTION_MAP_MASK</code> 进行与操作（&amp;），得到 section_mem_map[] 数组的基地址。</li>
+<li>根据 PFN 计算它在 Memory Section 内的页面偏移，作为 section_mem_map[] 数组的索引，即可获得对应的 <code>struct page</code> 描述符。</li>
+</ol>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mm-SPARSEMEM.drawio.png"></div>  
+
+<p>以上步骤是基于稀疏内存模型实现的 pfn_to_page() ，page_to_pfn() 则与之相反。</p>
+<p>根据以上步骤可知，PFN 转换对应的 <code>struct page</code> 描述符的步骤太繁琐了。Linux 的开发者也意识到这个问题，现在的做法是：<br>在内核空间开辟一个连续的区域 vmemmap ，按 Memory Section 编号顺序，把它的 section_mem_map[] 数组，其对应的物理页面映射到该区域内。映射的位置以 X86 架构为例：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/mm-SPARSEMEM-vmemmap.drawio.png"></div>  
+
+<p>这样就能像平坦内存模型（FLATMEM）那样，直接把 PFN 作为 vmemmap 的索引，找到对应的 <code>struct page</code> 描述符。</p>
+<h1 id="物理内存管理"><a href="#物理内存管理" class="headerlink" title="物理内存管理"></a>物理内存管理</h1><p>了解 Linux 如何管理物理内存页面后，接下来了解如何分配物理内存页面。<br>结合之前了解的 NUMA 和 Zone 机制，当任务想要获取以内存页面为单位的内存时，需要：</p>
+<ol>
+<li>获取空闲的物理内存页面</li>
+<li>获取空闲的虚拟内存页面</li>
+<li>建立页表映射</li>
+</ol>
+<p>想要获取空闲的物理内存页面，会优先在本地内存获取。如果本地内存的 Zone 顺序划分是：ZONE_DMA 、ZONE_DMA32 和 ZONE_NORMAL ，一般在 ZONE_NORMAL 获取物理内存页面。如果无法从 ZONE_NORMAL 获取，则降序到 ZONE_DMA32 ，最后到 ZONE_DMA 获取物理内存页面。另外，还有可移动页面和不可移动页面等其它类型的页面，这里先不说明。</p>
+<p>所以说，想要获取物理内存页面，基本是在 Zone 内请求获取，其内部使用 Buddy 算法来分配物理内存页面。后面用 Buddy 分配器来表示 Zone 分配器。</p>
+<h2 id="Buddy分配器"><a href="#Buddy分配器" class="headerlink" title="Buddy分配器"></a>Buddy分配器</h2><p>Buddy 分配器是 Linux 启动后期到正常运行所用到的物理内存页面分配器。Linux 内核在启动早期，使用的是 memblock 分配器，等内核空间基本建立完成后，才会切换到 Buddy 分配器。</p>
+<p>“伙伴”是指它把 2^order 个连续且相邻的内存页面作为一个块（ order &gt;&#x3D; 0 &amp;&amp; order &lt; MAX_ORDER ），且把两个相邻的，页面数相同的块互相作为伙伴（一个新的整体）。注意，这个相邻是有要求的，要求“左边”的物理内存块的 PFN 必须是偶数，“右边”的物理内存块的 PFN 必须是奇数。<br>见以下例图，在有限且连续的物理内存区域中，相邻的页面会“逐步”建立更大的物理内存块，如下图的 order3 和 order1 ：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-order.drawio.png"></div>  
+
+<p>在 Zone 描述符，里面有一个 free_area[MAX_ORDER] 数组（MAX_ORDER 一般等于 11），用链表链接着当前 order 的空闲内存块，其管理对象是 <code>struct page</code> 。该数组的索引等价于 order 等级，比如：</p>
+<ul>
+<li>order&#x3D;0 ，则 free_area[0] 是属于它的，它管理着 4KB 大小的内存块，对应的连续页面数是 2⁰&#x3D;1 ；</li>
+<li>order&#x3D;1 ，则 free_area[1] 是属于它的，它管理着 8KB 大小的内存块，对应的连续页面数是 2¹&#x3D;2 ；</li>
+<li>order&#x3D;2 ，则 free_area[2] 是属于它的，它管理着 16KB 大小的内存块，对应的连续页面数是 2²&#x3D;4 ；</li>
+<li>…</li>
+<li>order&#x3D;MAX_ORDER-1&#x3D;10 ，则 free_area[MAX_ORDER-1] 是属于它的，它管理着 4MB 大小的内存块，对应的连续页面数是 2¹⁰&#x3D;1024 ；</li>
+</ul>
+<p>转换为对应表格：</p>
+<table>
+<thead>
+<tr>
+<th align="center">Order</th>
+<th align="center">每个块大小（4KB页）</th>
+<th align="center">实际大小</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">0</td>
+<td align="center">2⁰ &#x3D; 1 页</td>
+<td align="center">4KB</td>
+</tr>
+<tr>
+<td align="center">1</td>
+<td align="center">2¹ &#x3D; 2 页</td>
+<td align="center">8KB</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td align="center">2² &#x3D; 4 页</td>
+<td align="center">16KB</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td align="center">2³ &#x3D; 8 页</td>
+<td align="center">32KB</td>
+</tr>
+<tr>
+<td align="center">..</td>
+<td align="center">.	…</td>
+<td align="center">…</td>
+</tr>
+<tr>
+<td align="center">9</td>
+<td align="center">2⁹ &#x3D; 512 页</td>
+<td align="center">2MB</td>
+</tr>
+<tr>
+<td align="center">10</td>
+<td align="center">2¹⁰ &#x3D; 1024 页</td>
+<td align="center">4MB</td>
+</tr>
+</tbody></table>
+<p>各层 order 链表内链接的空闲内存块，它们都在等着它们对应的伙伴内存块释放。如果释放回到所属 order 的链表，如果它发现它的伙伴内存块也在同一条链表，则把它们从当前链表移除，合并为下一个 order 等级，容量更大的内存块，存放到下一个 order 等级的链表。</p>
+<p>接下来说明如何使用 Buddy 分配器获取物理内存页面。假设此时的可用的内存如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-alloc.drawio.png"></div>  
+
+<p>假设 Task-A 想要获取 8KB 大小的物理内存，在 Buddy 分配器中，在 order 为 1 的空闲链表查找是否有空闲的内存块，刚好链表内有一块内存块能满足：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-alloc0.drawio.png"></div>  
+
+<p>假设 Task-A 再次获取 8KB 物理内存，但是 order&#x3D;1 的空闲链表为空，则只能从 order&#x3D;2 的空闲链表获取 16KB 内存块。但该链表没有内存块，则只能再往上一层，尝试在 order&#x3D;3 的空闲链表获取 32KB 内存块。幸运的是，该链表有一个 32KB 内存块。获取它并分为两个 16KB 内存块，一个放到 order&#x3D;2 的空闲链表，另一个给 Task-A 。但 Task-A 实际想要的是 8KB 内存块，则继续把该 16KB 分为两个 8KB 内存块，一个放到 order&#x3D;1 的空闲链表，另一个给 Task-A ：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-alloc1.drawio.png"></div>  
+
+<p>了解怎么分配后，接下来了解怎么释放内存块。继 Task-A 获取 2 次 8KB 内存块后，此时的可用内存如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-free.drawio.png"></div>  
+
+<p>此时 Task-B 释放 4KB 内存块，把它放回 order&#x3D;0 链表期间，发现它相邻的伙伴内存块也处于空闲状态，则立即把它们从 order&#x3D;0 链表移除，合并为 8KB 内存块，放到 order&#x3D;1 链表：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-free0.drawio.png"></div>  
+
+<p>后面 Task-C 也释放了 4KB 内存块，与上一个遇到的情况一样，该内存块相邻的伙伴内存块也处于空闲状态，把它们从 order&#x3D;0 链表移除，合并为 8KB 内存块，并放到 order&#x3D;1 链表：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-free1.drawio.png"></div>  
+
+<p>当这个 8KB 内存块放回到 order&#x3D;1 链表后，发现它相邻的伙伴内存块也处于空闲状态，把它们从 order&#x3D;1 链表移除，合并为 16KB 内存块，并放到 order&#x3D;2 链表：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/buddy-allocator-free2.drawio.png"></div>  
+
+<p>根据以上的分配和释放操作可知，这操作和递归有点像。</p>
+<ul>
+<li>在指定的 order 空闲链表无法获取到内存块，则一直<strong>从上层</strong>的 order 链表获取更大块的内存，如果获取成功，把另一半内存**块往下“回存”**到对应等级的 order 链表，把指定 order 对应的大小的内存块分配给任务。</li>
+<li>当释放内存块时，当相邻的伙伴内存块也在同一 order 等级的空闲链表，则一同在当前链表移除，合并更大的内存块，<strong>一直往上层</strong> order 合并内存块，直到无相邻的伙伴内存块。</li>
+</ul>
+<h2 id="PCP冷热页链"><a href="#PCP冷热页链" class="headerlink" title="PCP冷热页链"></a>PCP冷热页链</h2><p>根据以上的操作可知，获取一个指定大小的物理内存是一件不容易的事。一般来说，大多数任务需要的是 4KB~32KB 大小的物理页面。对此 Linux 新增了一个机制：每个 Zone 再额外维护一套链表，每条链表分别存储 <code>order0 ~ PAGE_ALLOC_COSTLY_ORDER</code> 的内存块，每个 CPU 都有一套存储 <code>order0 ~ PAGE_ALLOC_COSTLY_ORDER</code> 的链表。这个机制叫 PCP（Per-CPU Pageset）冷热页链机制。<br>它分别给 <code>order0 ~ PAGE_ALLOC_COSTLY_ORDER</code> 链表维护一定数量内存块。<br>当任务获取在此范围内的 order 内存块时，优先从它对应 CPU 的 PCP 链表，根据 order 等级尝试在对应的链表获取内存块。如果链表不为空，则从链表头部获取内存块，并从链表中移除。如果获取失败，则从 Buddy 分配器获取。<br>当任务释放在此范围内的 order 内存块时，优先在它对应 CPU 的 PCP 链表，根据 order 等级释放到对应的链表的头部（头插法）。如果链表内的成员数量超过设定的数量，则从该链表的尾部移除内存块，让它们回到 Buddy 分配器。</p>
+<p>接下来举例说明，为了方便举例，先假设目前系统仅有一个 CPU ，仅对 order&#x3D;0 使用 PCP 冷热页链机制，且链表内的数量大于 5 时，把链表尾部的内存块放回 Buddy 分配器。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-alloc.drawio.png"></div>  
+
+<p>假设 Task-A 想要获取 4KB 大小的物理内存，先从 PCP 获取，发现对应的链表有空闲的 4KB 内存块，则直接从链表头部获取：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-alloc0.drawio.png"></div>  
+
+<p>假设 Task-A 获取 8KB 物理内存，但是 PCP 链表并不存储大于 4KB 的内存块，它只能从 Buddy 分配器获取。在 Buddy 分配器中，在 order 为 1 的空闲链表查找是否有空闲的内存块，刚好链表内有一块内存块能满足：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-alloc1.drawio.png"></div>  
+
+<p>了解怎么分配后，接下来了解怎么释放内存块。继 Task-A 获取 2 次内存块后，此时的可用内存如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-free.drawio.png"></div>  
+
+<p>此时 Task-B 和 Task-C 释放所有的 4KB 内存块，优先把它们放回 PCP 链表（头插法）：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-free0.drawio.png"></div>  
+
+<p>这时发现 PCP 链表的数量大于设定的回收数量时，把多余的内存块迁移回 Buddy 分配器：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/pcp-buddy-allocator-free1.drawio.png"></div>  
+
+<p>后面 Buddy 分配器会把这些内存块进行检查，尽可能把内存块合并为更大的内存块，并放置到对应的 order 空闲链表。</p>
+<p>所以说，有了 PCP冷热页链 机制，任务能更快速地获取和释放内存块，而且获取到的内存还可能没有被 CPU 刷掉缓存，能再次利用，加快访问效率。</p>
+<h1 id="线性映射"><a href="#线性映射" class="headerlink" title="线性映射"></a>线性映射</h1><p>了解怎么获取物理内存页面后，接下来需要知道怎么把物理内存页面映射到虚拟地址空间。先从最简单的开始，Linux 在内核空间划分了一个线性映射区域。在 64 位系统，该区域的大小等价于实际可用的物理内存大小；在 32 位系统，该区域的大小限制在 896MB 。</p>
+<p>在 64 位系统，当获取到物理内存页面后，可以把物理内存页面直接映射到线性映射区（并建立好页表联系）。<br>比如说，在 X86-64 架构，内核线程从 Buddy 分配器获取到 4KB 的物理内存页面，对应的物理地址为 0x1000_0000 。Linux 的内核空间起始地址是 PAGE_OFFSET ，线性映射区的起始地址也是 PAGE_OFFSET 。在 X86-64 架构，物理内存在物理地址空间的映射起始地址无明确要求，则 PAGE_OFFSET 对应物理地址空间起始地址 0 。根据内核线程获取到的物理页面基地址，则对应的范围是 <code>PAGE_OFFSET + 0x1000_0000</code> 到 <code>PAGE_OFFSET + 0x1000_1000</code>。可直接建立页表映射：虚拟地址 <code>PAGE_OFFSET + 0x1000_0000</code> -&gt; 物理地址 <code>0x1000_0000</code> ，范围是 4KB 。内核线程直接访问该范围的虚拟地址空间，即可访问到对应的物理内存。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/kernel-space-direct-map-area-64bit.drawio.png"></div>  
+
+<p>此后，物理地址减去物理内存在物理地址空间映射的基地址（可选，视 CPU 架构而定），再加上 PAGE_OFFSET ，即可得出虚拟地址。内核线程或陷入内核态的用户进程可使用该虚拟地址访问内存。<br>还有，在线性映射区内的虚拟地址可直接减去 PAGE_OFFSET ，再加上物理内存在物理地址空间映射的基地址（可选，视 CPU 架构而定），即可得出物理地址。<br>在 Linux ，以上操作被分别封装为宏 __va() 和 __pa() 。</p>
+<p>在 32 位系统，Linux 设定内核空间的大小为 1GB ，线性映射区的大小为 896MB 。也就是说，如果物理内存的大小超过 896MB ，则无法完全直接映射到线性映射区。896MB 以上的物理内存被 Linux 划分为 ZONE_HIGHMEM ，想要在内核空间映射 896MB 以上的物理地址空间时，调用 kmap()&#x2F;kmap_atomic() ，从 ZONE_HIGHMEM 区域获取内存，并映射到内核空间的永久&#x2F;固定映射区。</p>
+<p>所以由此可知使用线性映射区的好处，它属于静态映射区，你获取了多大的连续物理内存（但最大不能超过 <code>2^(MAX_ORDER-1) * PAGE_SIZE</code> 字节），到这里都能直接映射为对应的虚拟地址来使用。<br>当然，缺点也很明显，如果任务需要内存大小很大，要求虚拟地址连续，但不要求物理内存连续，线性映射区可能会显得“力不从心”。因为随着系统的运行，内存碎片也会越来越多，就算有 Compaction（内存规整），也可能无法整理出大块连续的物理内存。而且注意“要求虚拟地址连续，但不要求物理内存连续”，这就意味着线性映射区无法满足这个要求（而且连续的物理内存最大为 <code>2^(MAX_ORDER-1) * PAGE_SIZE</code> 字节）。但是 Linux 在内核空间划分了一个 VMALLOC 映射区来满足这个需求，我们接着往下看。</p>
+<h1 id="VMALLOC映射（VMALLOC-）"><a href="#VMALLOC映射（VMALLOC-）" class="headerlink" title="VMALLOC映射（VMALLOC()）"></a>VMALLOC映射（VMALLOC()）</h1><p>根据以上小节中得知，如果任务需要虚拟内存连续，但不连续的物理内存的超大块内存空间时，线性映射区无法满足要求。其最根本的原因是内存碎片化，以及连续物理内存块的大小有限制。这时 Linux 在内核空间划分了一个区域，名为 VMALLOC 映射区。能获取非连续的物理内存页面，并把它们映射到连续的虚拟地址空间。</p>
+<h2 id="映射区管理（vmap-area）"><a href="#映射区管理（vmap-area）" class="headerlink" title="映射区管理（vmap_area）"></a>映射区管理（vmap_area）</h2><p>VMALLOC 映射区的起始和结束地址分别定义在 VMALLOC_START 和 VMALLOC_END 。内部使用 <code>struct vmap_area</code> 管理映射区内部的使用情况，使用两个红黑树来链接它们，分别管理未被使用的区域和已被使用的区域。它们的根节点分别是 purge_vmap_area_root 和 vmap_area_root ，在内核初始化阶段创建。<br>那么如何进行红黑树的插入和删除？根据虚拟空间的起始地址以及范围来管理红黑树的节点，节点的左子节点为小，右子节点为大。<br>假设有三个已使用的虚拟空间：<br>0. va0：0x2500_0000~0x4FFF_FFFF</p>
+<ol>
+<li>va1：0x1000_0000~0x1FFF_FFFF</li>
+<li>va2：0x0500_0000~0x0FFF_FFFF</li>
+</ol>
+<p>假设 vmap_area_root 为 NULL ，那么如何在 vmap_area_root 的红黑树表示？</p>
+<ol>
+<li>先插入 va0 ，则 va0 作为根节点。</li>
+<li>接着插入 va1 ，遍历红黑树，发现它的结束地址小于 va0 的起始地址，则把它作为 va0 的左子节点。</li>
+<li>最后插入 va2 ，遍历红黑树，发现它的结束地址小于 va1 的起始地址，则把它作为 va1 的左子节点</li>
+<li>进行红黑树的动态平衡，最终 va1 作为根节点，左子节点为 va0 ，右子节点为 va2 。</li>
+</ol>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/vmalloc-rbtree-example.drawio.png"></div>  
+
+<p>purge_vmap_area 红黑树和 vmap_area 红黑树的插入&#x2F;删除机制是一致的。</p>
+<p><code>struct vmap_area</code> 用红黑树管理之外，还用链表来辅助管理，目的是能方便地查找它上下相邻的区域。<br>同理，链表也有两条，一条管理已被使用的区域，链表头为 vmap_area_list ；另一条管理未被使用的区域，链表头为 purge_vmap_area_list 。<br>为什么还需要链表来管理？<br>继续以上面的例子来说明，经过第 4 步骤后，我想知道 va0 相邻是否存在已被使用的区域。va0 没有左右子节点，但是与之相邻的是它的父节点 va1 ，只能从根节点开始遍历，时间复杂度为 O(logn) 。相同的，我也想知道 va2 相邻是否存在已被使用的区域，处境和 va0 的一样。<br>那么在红黑树节点插入期间，额外使用链表来表示它们的邻里关系。在 vmap_area_list 链表按映射区域的起始地址以及范围，从左到右排序，依次是：va2-&gt;va1-&gt;va0 。<br>就这样，就能使用 <code>-&gt;prev</code> 和 <code>-&gt;next</code> 来获取 va0 和 va1 相邻已被使用的区域。</p>
+<h2 id="映射区使用（vm-struct）"><a href="#映射区使用（vm-struct）" class="headerlink" title="映射区使用（vm_struct）"></a>映射区使用（vm_struct）</h2><p>了解怎么管理映射区后，接下来了解怎么使用：分配和释放。</p>
+<h3 id="分配"><a href="#分配" class="headerlink" title="分配"></a>分配</h3><p>分配操作大致分为 3 步骤：</p>
+<ol>
+<li>从 VMALLOC 映射区内获取到满足用户指定大小的连续虚拟空间。</li>
+<li>根据指定的虚拟空间大小，从 Buddy 分配器获取若干个 4KB 物理内存页面。</li>
+<li>在内核页表，根据映射区起始和范围，以及已获取的物理页面创建联系。</li>
+</ol>
+<p>如图所示：</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/vmalloc-alloc.drawio.png"></div>  
+
+<p>用户大多数调用 vmalloc() 请求分配。根据用户指定的空间大小、内存对齐和起始地址（可选），从 purge_vmap_area 红黑树遍历，查找满足用户要求的连续虚拟空间。如果找到了，则表示这个区域的 <code>struct vmap_area</code> 节点，从该红黑树中移除（也从 purge_vmap_area_list 链表移除）。把该节点加入到 vmap_area 红黑树（也链接到 vmap_area_list 链表），表示该区域已被使用。<br>注意，在以上的例图中，连着蓝色箭头的流程走，发现如果匹配成功，则对应的节点移动到 vmap_area 红黑树。这个与在 Linux 的具体实现和细节有出入。我们把这个流程当作是在 purge_vmap_area 红黑树完美匹配到适合的区域，该区域的起始地址和范围刚好满足用户指定的大小（最主要）、和内存对齐和起始地址（可选）、内存对齐和，然后把这个节点移动到 vmap_area 红黑树。其实还有另一种情况，如果找到的空间大小比用户指定的大，则剩余部分仍然使用 <code>struct vmap_area</code> 来描述，插入到 purge_vmap_area 红黑树。</p>
+<p>接下来是根据用户指定的大小和内存对齐，从 Buddy 分配器或 PCP 冷热页链表获取一定数量的 4KB 物理内存页面。若支持且允许使用大页分配，则优先获取物理内存大页。而且会把这些物理页面，根据它们的 PFN ，找到对应的 <code>struct page</code> 描述符，把这些描述符记录在一个数组内，并记录其数量。</p>
+<p>以上这些信息，如：虚拟区域的起始地址和范围、类型、<code>struct page</code> 描述符指针数组和数量，这些信息都集中在 <code>struct vm_struct</code> 描述符内。当获取到合适的虚拟区域时，就会创建该描述符，并绑定到对应的 <code>struct vmap_area</code> 节点。这样就能使用虚拟地址（VMALLOC映射区范围内的）在 vmap_area 红黑树查找到对应的节点，还能知道与哪些物理内存页面建立映射。</p>
+<p>获取到足够的物理内存页面和虚拟区域后，最后一步是建立页表映射。根据虚拟区域的起始地址和范围，创建多级页表的映射，到对应的物理内存页面。</p>
+<h3 id="释放"><a href="#释放" class="headerlink" title="释放"></a>释放</h3><p>释放操作大致分为 3 步骤：</p>
+<ol>
+<li>在内核页表，根据映射区起始和范围，移除页表映射。</li>
+<li>在 VMALLOC 映射区内移除用户指定大小的连续虚拟空间。</li>
+<li>把所有的物理内存页面，释放回 Buddy 分配器。</li>
+</ol>
+<p>用户大多数调用 vfree() 请求释放。根据虚拟地址，在 vmap_area 红黑树遍历，找到对应的 <code>struct vmap_area</code> 节点。该节点的内部指向了 <code>struct vm_struct</code> 描述符。<br>根据虚拟映射区的起始地址和范围，移除相关的页表映射。把 <code>struct vmap_area</code> 节点从 vmap_area 红黑树移除，插入到 purge_vmap_area 红黑树（或者把相邻的空闲区域合并重整）。最后，把所有的物理内存页面释放到 Buddy 分配器，或者暂存到 PCP 冷热页链表。</p>
+<h1 id="SLAB分配器"><a href="#SLAB分配器" class="headerlink" title="SLAB分配器"></a>SLAB分配器</h1><p>以上的物理内存分配都是以内存页面为单位，接下来需要了解更细粒度的内存分配。<br>不管编写一个用户程序，还是写内核驱动，都需要一个结构体（描述符）来存储某个节点，或操作对象的元数据。</p>
+<ul>
+<li>在编写用户程序时，会用到 malloc() 来获取内存来存储元数据，并用 free() 来释放它们。</li>
+<li>在编写内核驱动时，会用到 kmalloc() 来获取内存来存储元数据，并用 kfree() 来释放它们。</li>
+</ul>
+<p>应用程序和内核驱动能获取到的内存，其粒度的单位为字节，最小粒度一般为指针变量的字节大小。同理，我们编写的程序时所定义的结构体大小不一，是内核和中间层帮我们进行规整，从 8 字节、到 16 字节、32 字节、64 字节等大小的 2^n 指数级增长，从中分配合适的内存空间给我们使用。</p>
+<hr>
+<p>接下来把视角移动到内核当中，内核内部由多个子系统构成，如文件系统、块设备子系统、任务管理、网络子系统等等，每个子系统都有它们自己的数种结构体用于存储各种信息。<br>就比如常见的 <code>struct task_struct</code> 、<code>struct dentry</code> 、<code>struct inode</code> 和 <code>struct file</code> 等等。这些结构体的特点是数量多，要求快速获取内存来存储信息，且生命周期短。<br>那你可能会想到，让各个子系统获取若干个物理内存页面，用这些内存空间来存储它们自己的结构体。想得简单，但做起来难，维护也难：</p>
+<ol>
+<li>过于分散的管理，让每一个子系统管理自己的分配&#x2F;释放的描述符内存页面，不利于以后的更新扩展。  </li>
+<li>由于每个模块都有基于自己描述符的内存管理器，内存回收机制需要到每个模块的页面去回收，影响效率。  </li>
+<li>代码重合度高，过于臃肿。</li>
+</ol>
+<p>因此，需要一个专门的分配器来集中管理这些小块内存，SLAB 分配器由此诞生。<br>那么 SLAB 分配器具体是做什么的？<br>根据上文所知，各个子系统有数量多、能快速分配和生命周期短的结构体描述符。所以想要一次能获取若干个页面、能快速获取&#x2F;释放符合结构体大小的内存、能满足内存对齐（CPU 缓存）、以及能有冷热缓存机制（CPU 缓存）的内存分配器。而这些 SLAB 分配器都能满足。<br>SLAB 分配器对外开放了一个结构体 <code>struct kmem_cache</code> ，用于记录要求分配的内存大小（包括内存对齐）、一次获取多少个连续的物理内存空间（2^order，包括 pfg_flags ）、一个内存空间能分配多少个对象、链接着还未被分配完的内存空间等等。子系统&#x2F;内核模块可以根据此创建一个实例，填写请求的内存大小和一系列的可选项配置，并提交给 SLAB 分配器。有它替子系统&#x2F;内核模块管理和分配内存。<br>从 SLAB 分配器获取内存，其粒度为字节，而且 SLAB 分配器不管内存大小有多少，都统称为对象 Object 。<br>另外，每当从物理内存页面分配器获取到连续的大块物理页面时，需要用 <code>struct slab</code> 记录其使用情况，后续会统一说明。</p>
+<p>总而言之，SLAB 分配器作为一个“二级分销商”，向伙伴系统“批发”大块连续物理页面（即slab），然后根据内核各子系统的要求的“尺寸”，将其切割成一个个“小块”，作为“对象(Object)”零售给它们。</p>
+<p>现在，Linux 的 SLAB 分配器的具体实现分为三类，一是经典 SLAB 、二是 SLUB 、三是 SLOB 。它们的核心概念没有改变，只是实现方式不同，和使用场景不同。现在经典 SLAB 已被淘汰，主流的是 SLUB ，而 SLOB 用在嵌入式（但也很少见到）。</p>
+<p>本节注重讲解 SLAB 分配器的核心概念，但有时会无意提到 SLUB 的具体实现。这是因为 SLUB 及其契合当今的 SMP&amp;NUMA 架构，对 Pre-CPU 缓存机制用到了极致且简单。</p>
+<blockquote>
+<p>后面再开一篇章节来详细说明 SLAB 分配器的细节和实践。</p>
+</blockquote>
+<h2 id="SLAB分配器的机制讲解"><a href="#SLAB分配器的机制讲解" class="headerlink" title="SLAB分配器的机制讲解"></a>SLAB分配器的机制讲解</h2><p>接下来根据上文的描述，并配合流程图进行讲解。<br>想让 SLAB 分配器给各个子系统分配到它们想要的内存块 Object ，在此之前，必须让 SLAB 分配器知道：</p>
+<ol>
+<li>让 SLAB 分配器知道请求分配一次内存块的大小</li>
+<li>给分配区（连续的物理内存页面）或 Object 配置一些可选项，如：CPU缓存对齐、DEBUG、指定在 ZONE_DMA 获取物理页面、以及是否使用 RCU 机制回收内存页面等等。</li>
+<li>让 SLAB 分配器知道这些 Object 的名字，以便 DEBUG 。</li>
+</ol>
+<p>以上这些信息都存储在 <code>struct kmem_cache</code> 描述符内。它相当于一个证明许可，允许从 SLAB “二级分销商” 获取指定的物品。</p>
+<p>SLAB 分配器根据以上子系统请求的 Object 大小，以及相关的可选项，来确定一个内存空间（Slab）的大小。这里暂不详细说明 SLAB 分配器是如何把确定的。总得来说，一个内存空间至少需要存储 <code>min_objects</code> 个 Objects ，而且空间利用率尽可能的高，即尽可能少的未使用空间，最后需要顾及 Order 等级，尽量避免因内存碎片导致无法获取到新的内存空间来作为 Slab 。</p>
+<h1 id="临时映射"><a href="#临时映射" class="headerlink" title="临时映射"></a>临时映射</h1><p>接下来了解临时映射。在物理地址空间，内有设备 MMIO 映射，也有 DRAM 映射。物理内存可根据用户&#x2F;设备需求，划分一部分内存空间作为系统预留物理内存，Linux 不使用 struct page 描述它们。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/tmp-mapping-MMIO-RESVMEM.drawio.png"></div>  
+
+<p>这类内存空间不在直接映射区当中建立页表映射，用户该如何使用这些内存和 MMIO ？在内核空间，Linux 划分了一部分空间作为 VMALLOC 映射区。该映射区除了被 vmalloc() 用于映射大块连续的虚拟地址空间外，还能用于映射这类内存空间。<br>对于 MMIO&#x2F;系统预留内存空间 ，用户可调用 ioremap()&#x2F;memremap() 即可在 VMALLOC 映射区映射。用户需要指定 MMIO&#x2F;系统预留内存空间 在物理地址空间的起始地址和范围，作为 ioremap()&#x2F;memremap() 的参数。Linux 在 VMALLOC 映射区找到空闲区域，并以此建立页表映射即可。</p>
+<div align=center><img src="/images/原理及实现/Kernel/内存管理概述/tmp-mapping-mapping.drawio.png"></div>  
+
+<p>另外，由于 MMIO 的特性，往该区域进行读写操作时不能进行 CPU 缓存。所以说通过调用 ioremap() 建立的页表映射，它对应的表项特性设置为不可缓存。<br>还有，用户调用 memremap() 给预留内存建立的页表映射，可指定：通写、写回、或不可缓存。</p>
+<h1 id="固定映射和永久映射"><a href="#固定映射和永久映射" class="headerlink" title="固定映射和永久映射"></a>固定映射和永久映射</h1>
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/memory/" rel="tag"># memory</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/04/30/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/RT-Linux/6-Linux-%E4%BD%BF%E7%94%A8%E5%AE%9E%E6%97%B6%E5%88%86%E6%9E%90%E5%B7%A5%E5%85%B7rtla%E8%A7%82%E6%B5%8B%E5%AE%9E%E6%97%B6/" rel="prev" title="Linux - 使用实时分析工具rtla观测实时">
+                  <i class="fa fa-angle-left"></i> Linux - 使用实时分析工具rtla观测实时
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/06/19/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" rel="next" title="深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁">
+                  深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

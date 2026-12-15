@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="概念硬件和软件的基本概念Mailbox 是两个组件之间传递信息的概念组件，作用是让双方拥有向远端（remote）组件发出数据和信号的能力，其中信号可以是中断（最主要）或轮询。在硬件实现中，各芯片原厂对此概念的落地实现各不同，但只是存储&#x2F;获取数据的方式不大相同，且多数以发送中断作为信号。在软件实现中，如 Linux ，它内部实现了一个 Mailbox 框架：  给驱动提供注册接口，登记硬件">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁">
+<meta property="og:url" content="http://example.com/2026/06/19/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="概念硬件和软件的基本概念Mailbox 是两个组件之间传递信息的概念组件，作用是让双方拥有向远端（remote）组件发出数据和信号的能力，其中信号可以是中断（最主要）或轮询。在硬件实现中，各芯片原厂对此概念的落地实现各不同，但只是存储&#x2F;获取数据的方式不大相同，且多数以发送中断作为信号。在软件实现中，如 Linux ，它内部实现了一个 Mailbox 框架：  给驱动提供注册接口，登记硬件">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/SMP.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP-Interrupt-a53-and-e907.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP-Interrupt-a53-and-e907-with-mailbox.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP-Interrupt-a53-and-e907-with-mailbox-message-transfer1.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP-Interrupt-a53-and-e907-with-mailbox-message-transfer2.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/AMP2.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/msgbox-struct-between-arm_and_riscv.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/mailbox-struct-relationship.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/msgbox-struct-between-arm_and_riscv_with_apb.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-msgbox-flow-init.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-devm_mbox_controller_register_flowchart.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-mailbox-send-data-sequence.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-mailbox-receive-data-sequence.drawio.png">
+<meta property="article:published_time" content="2026-06-18T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-08-30T16:00:00.000Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="AMP">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="mailbox">
+<meta property="article:tag" content="remoteproc">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/SMP.drawio.png">
+
+
+<link rel="canonical" href="http://example.com/2026/06/19/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/06/19/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/","path":"2026/06/19/原理及实现/Kernel/Linux-Mailbox框架分析与实践/","title":"深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%A6%82%E5%BF%B5"><span class="nav-number">1.</span> <span class="nav-text">概念</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E5%92%8C%E8%BD%AF%E4%BB%B6%E7%9A%84%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5"><span class="nav-number">1.1.</span> <span class="nav-text">硬件和软件的基本概念</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E5%9C%BA%E6%99%AF%EF%BC%88AMP%EF%BC%89"><span class="nav-number">1.2.</span> <span class="nav-text">应用场景（AMP）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9C%A8AMP%E6%9E%B6%E6%9E%84%E7%9A%84%E5%BA%94%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-number">1.2.1.</span> <span class="nav-text">在AMP架构的应用场景</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Mailbox%E5%9C%A8AMP%E9%80%9A%E4%BF%A1%E7%9A%84%E9%87%8D%E8%A6%81%E6%80%A7"><span class="nav-number">1.2.2.</span> <span class="nav-text">Mailbox在AMP通信的重要性</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E5%9C%BA%E6%99%AF%E6%89%A9%E5%B1%95"><span class="nav-number">1.2.3.</span> <span class="nav-text">应用场景扩展</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#Mailbox%E6%A1%86%E6%9E%B6%E7%9A%84%E4%BD%BF%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-number">2.</span> <span class="nav-text">Mailbox框架的使用场景</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E5%9C%BA%E6%99%AF"><span class="nav-number">2.1.</span> <span class="nav-text">硬件场景</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BD%BF%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-number">2.2.</span> <span class="nav-text">使用场景</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#Mailbox%E6%A1%86%E6%9E%B6%E7%9A%84%E7%BB%93%E6%9E%84%E4%BD%93%E8%A7%A3%E6%9E%90"><span class="nav-number">3.</span> <span class="nav-text">Mailbox框架的结构体解析</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#mbox-controller"><span class="nav-number">3.1.</span> <span class="nav-text">mbox_controller</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#mbox-chan-ops"><span class="nav-number">3.2.</span> <span class="nav-text">mbox_chan_ops</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#mbox-chan"><span class="nav-number">3.3.</span> <span class="nav-text">mbox_chan</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#mbox-client"><span class="nav-number">3.4.</span> <span class="nav-text">mbox_client</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E8%80%85%E7%9A%84%E5%8D%8F%E5%90%8C%E5%85%B3%E7%B3%BB"><span class="nav-number">3.5.</span> <span class="nav-text">四者的协同关系</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#Mailbox%E6%A1%86%E6%9E%B6API%E8%A7%A3%E6%9E%90"><span class="nav-number">4.</span> <span class="nav-text">Mailbox框架API解析</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#For-Provider"><span class="nav-number">4.1.</span> <span class="nav-text">For-Provider</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%A9%B1%E5%8A%A8%E6%B3%A8%E5%86%8C-%E6%B3%A8%E9%94%80"><span class="nav-number">4.1.1.</span> <span class="nav-text">驱动注册&#x2F;注销</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8F%91%E9%80%81-%E6%8E%A5%E6%94%B6%E6%95%B0%E6%8D%AE%E6%97%B6%E7%9A%84%E5%9B%9E%E8%B0%83"><span class="nav-number">4.1.2.</span> <span class="nav-text">发送&#x2F;接收数据时的回调</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#For-Customer"><span class="nav-number">4.2.</span> <span class="nav-text">For-Customer</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%80%9A%E9%81%93%E8%AF%B7%E6%B1%82-%E9%87%8A%E6%94%BE"><span class="nav-number">4.2.1.</span> <span class="nav-text">通道请求&#x2F;释放</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BF%A1%E6%81%AF%E5%8F%91%E9%80%81"><span class="nav-number">4.2.2.</span> <span class="nav-text">信息发送</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BF%A1%E6%81%AF%E5%8F%91%E9%80%81%E5%AE%8C%E6%88%90%E5%90%8E%E7%9A%84%E5%9B%9E%E8%B0%83"><span class="nav-number">4.2.3.</span> <span class="nav-text">信息发送完成后的回调</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BF%A1%E6%81%AF%E5%88%B7%E6%96%B0"><span class="nav-number">4.2.4.</span> <span class="nav-text">信息刷新</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%A3%80%E6%9F%A5%E6%94%B6%E5%88%B0%E4%BD%86%E6%9C%AA%E5%A4%84%E7%90%86%E4%BF%A1%E6%81%AF"><span class="nav-number">4.2.5.</span> <span class="nav-text">检查收到但未处理信息</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#MailBox%E6%A1%86%E6%9E%B6%E7%9A%84%E5%86%85%E9%83%A8%E6%B5%81%E7%A8%8B%E8%A7%A3%E6%9E%90"><span class="nav-number">5.</span> <span class="nav-text">MailBox框架的内部流程解析</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#For-Provider-1"><span class="nav-number">5.1.</span> <span class="nav-text">For-Provider</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%8E%AF%E5%A2%83%E8%AF%B4%E6%98%8E"><span class="nav-number">5.1.1.</span> <span class="nav-text">环境说明</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E7%8E%AF%E5%A2%83"><span class="nav-number">5.1.1.1.</span> <span class="nav-text">硬件环境</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%9C%A8%E8%AE%BE%E5%A4%87%E6%A0%91%E4%B8%AD%E7%9A%84%E8%A1%A8%E7%A4%BA"><span class="nav-number">5.1.1.2.</span> <span class="nav-text">在设备树中的表示</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%9D%E5%A7%8B%E5%8C%96%EF%BC%88probe%EF%BC%89"><span class="nav-number">5.1.2.</span> <span class="nav-text">初始化（probe）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#mbox-chan-ops%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.1.3.</span> <span class="nav-text">mbox_chan_ops实现</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#startup"><span class="nav-number">5.1.3.1.</span> <span class="nav-text">startup</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#send-data"><span class="nav-number">5.1.3.2.</span> <span class="nav-text">send_data</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#last-tx-done"><span class="nav-number">5.1.3.3.</span> <span class="nav-text">last_tx_done</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#peek-data"><span class="nav-number">5.1.3.4.</span> <span class="nav-text">peek_data</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#shutdown"><span class="nav-number">5.1.3.5.</span> <span class="nav-text">shutdown</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%AD%E6%96%AD%E5%A4%84%E7%90%86%E5%87%BD%E6%95%B0"><span class="nav-number">5.1.4.</span> <span class="nav-text">中断处理函数</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#RX%E4%B8%AD%E6%96%AD%E5%A4%84%E7%90%86"><span class="nav-number">5.1.4.1.</span> <span class="nav-text">RX中断处理</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#TX-ACK%E4%B8%AD%E6%96%AD%E5%A4%84%E7%90%86"><span class="nav-number">5.1.4.2.</span> <span class="nav-text">TX-ACK中断处理</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#TX-POLL%E5%A4%84%E7%90%86"><span class="nav-number">5.1.5.</span> <span class="nav-text">TX-POLL处理</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#TX-ACK%E5%A4%84%E7%90%86"><span class="nav-number">5.1.6.</span> <span class="nav-text">TX-ACK处理</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#For-Customer-1"><span class="nav-number">5.2.</span> <span class="nav-text">For-Customer</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%80%9A%E9%81%93%E8%AF%B7%E6%B1%82"><span class="nav-number">5.2.1.</span> <span class="nav-text">通道请求</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8F%91%E9%80%81%E6%95%B0%E6%8D%AE"><span class="nav-number">5.2.2.</span> <span class="nav-text">发送数据</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%8E%A5%E6%94%B6%E6%95%B0%E6%8D%AE"><span class="nav-number">5.2.3.</span> <span class="nav-text">接收数据</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%80%9A%E9%81%93%E9%87%8A%E6%94%BE"><span class="nav-number">5.2.4.</span> <span class="nav-text">通道释放</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#MailBox%E6%A1%86%E6%9E%B6%E7%9A%84%E8%B0%83%E8%AF%95%E4%B8%8E%E8%A7%82%E6%B5%8B"><span class="nav-number">6.</span> <span class="nav-text">MailBox框架的调试与观测</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%80%BB%E7%BB%93"><span class="nav-number">7.</span> <span class="nav-text">总结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/06/19/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          深入解析 Linux Mailbox 框架：AMP 架构下的核间通信桥梁
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-06-19 00:00:00" itemprop="dateCreated datePublished" datetime="2026-06-19T00:00:00+08:00">2026-06-19</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-08-31 00:00:00" itemprop="dateModified" datetime="2026-08-31T00:00:00+08:00">2026-08-31</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>9.1k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>33 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="概念"><a href="#概念" class="headerlink" title="概念"></a>概念</h1><h2 id="硬件和软件的基本概念"><a href="#硬件和软件的基本概念" class="headerlink" title="硬件和软件的基本概念"></a>硬件和软件的基本概念</h2><p>Mailbox 是两个组件之间传递信息的概念组件，作用是让双方拥有向远端（remote）组件发出数据和信号的能力，其中信号可以是中断（最主要）或轮询。<br>在硬件实现中，各芯片原厂对此概念的落地实现各不同，但只是存储&#x2F;获取数据的方式不大相同，且多数以发送中断作为信号。<br>在软件实现中，如 Linux ，它内部实现了一个 Mailbox 框架：</p>
+<ul>
+<li>给驱动提供注册接口，登记硬件能力，提供一套 ops 操作集，根据对应的硬件能力，去确定信号触发的类型。</li>
+<li>给用户内核模块提供使用接口，定制能力，使其在触发&#x2F;接收信号时，触发相关回调去处理私有信息。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="应用场景（AMP）"><a href="#应用场景（AMP）" class="headerlink" title="应用场景（AMP）"></a>应用场景（AMP）</h2><h3 id="在AMP架构的应用场景"><a href="#在AMP架构的应用场景" class="headerlink" title="在AMP架构的应用场景"></a>在AMP架构的应用场景</h3><p>在目前 Mailbox 的使用场景当中，最常见的是 AMP 架构。Mailbox 是 AMP 架构的主要组成部分之一。它的作用是向远端（remote）CPU 发出中断信号，类似于核间中断 IPI 。<br>本篇文档注重 Mailbox 在 AMP 架构的应用，所以有必要先简单了解 AMP 架构是什么。<br>通过基本的操作系统原理和计算机组成原理的知识点可知，常见的 CPU 架构有 UP 架构（单处理器架构）和 SMP 架构（对称多处理器架构）。<br>其中，SMP 架构是指多个 CPU 共享同一个操作系统实例：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/SMP.drawio.png"></div>  
+
+<p>由此得知，SMP 架构是多核同构。<br>那么 AMP 架构呢？它是基于 SMP 架构衍生的架构，指的是多个 CPU 跑不同的操作系统实例，中文称为：非对称多处理器架构，简称为多核异构：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP.drawio.png"></div>  
+
+<p>在目前的计算机架构来说，CPUA 簇和 CPUB 簇共用同一个物理地址空间。但是跑在 CPUA 簇的操作系统和跑在 CPUB 簇的操作系统（或裸机程序），它们之间需要在该空间“划清界限”，各自管理它们自己的物理内存资源。<br>还有需要主从概念。在 SMP 架构，当系统上电启动 CPU ，从引导阶段到内核初始化初期，都是单核（主核）运行，最后才是多核（从核）运行。同理，在 AMP 架构，以以上例图为例，CPUA 簇为主核，CPUB 簇为从核。系统上电时优先启动主核，从核按需启动。<br>基于此有一个新需求，需要跨操作系统级别的信息传递。双方同样需要“约定俗成”，在物理地址空间，且有物理内存映射的空间内，划分一个连续的物理内存空间，来作为跨操作系统级别的共享内存，作为信息传递的载体。<br>当本地 CPU 往该共享内存写入数据后，该如何通知远端 CPU 读取数据？最好的方法就是需要实现一个类似于 SMP 架构的 IPI 核间中断来处理。<br>基于这个中断需求，先了解目前 AMP 架构的落地实现有哪些。不提具体芯片原厂的 SoC ，就了解目前的基于 AMP 架构实现，比如说：ARMv7-Cortex-A7 + DSP、ARMv8-Cortex-A53 + RiscV-E907 和 ARMv8-Cortex-A55 + MCU 等等。<br>想让本地 CPU 发出中断给远端 CPU ，由于架构的不同，同时 CPU 也没有跨架构发送外部中断的能力，比如以 ARMv8-Cortex-A53 + RiscV-E907 为例。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP-Interrupt-a53-and-e907.drawio.png"></div>  
+
+<p>CPU 本身是没有跨架构给远端 CPU 发送外部中断的能力，需要传递信息的组件 Mailbox 来处理：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP-Interrupt-a53-and-e907-with-mailbox.drawio.png"></div>  
+
+<p>由此可知，Mailbox 充当 A55 和 E907 之间 IPI 中断的中转站。</p>
+<h3 id="Mailbox在AMP通信的重要性"><a href="#Mailbox在AMP通信的重要性" class="headerlink" title="Mailbox在AMP通信的重要性"></a>Mailbox在AMP通信的重要性</h3><p>在具体的硬件实现中，中断作为 Mailbox 主要的通知机制外，它本身也具备一定的消息存储功能（也可作为 POLL 机制兜底）。该功能在当今 AMP 软件框架的内存共享机制中，用于记录共享内存读写请求的消息队列 ID 。</p>
+<p>跨操作系统级别的信息传递也需要管理，对应的完整共享内存不能直接与双方操作系统的一个进程绑定，要讲究通用性和复用性。该共享内存的主要作用是双方操作系统之间的信息传递，存储单个信息的大小需要被限制，比如说最大 512 字节（按 rpmsg 的要求，但这篇文档不说明，在讲解 rpmsg 时详细说明）。该共享内存按 512 字节连续拆分，双方操作系统的进程即可从中获取一到多个 512 字节的内存块用于传递信息。<br>这时你可能会想到，是否可以用 Mailbox 硬件内部的寄存器存储这些内存块的编号，供给远端 CPU 读取去定位。<br>现在有必要清晰地知道，Mailbox 硬件的主要作用在于<strong>传递</strong>，而非信息的<strong>存储</strong>，它内部的寄存器数量极少，通常仅有 4~32 字节。所以不管从信息大小还是数量来看，它可存储的信息是很有限的。<br>在如今的 AMP 软件框架的信息传递机制，选择不受限于硬件的限制，在软件和 Mailbox 之间新增一个抽象层，采用 virtio 的 virtqueue spilt 机制，使用两个 vring 分别作为 TX 和 RX 的消息队列，来管理该信息传递的使用请求。所以 Mailbox 硬件内部寄存器存储的是这些消息队列 ID ，确定是 TX 还是 RX 请求。<br>比如主 CPU 和从 CPU 双方约定这两个 vring 的 ID 分别是 0 和 1 。</p>
+<ul>
+<li>在主 CPU 视角，vring0 是 RX 消息队列；vring1 是 TX 消息队列；</li>
+<li>在从 CPU 视角，vring0 是 TX 消息队列；vring1 是 RX 消息队列；</li>
+</ul>
+<p>主 CPU 作为本地 CPU 往 vring1 填入 TX 请求，把 <code>ID=1</code> 存储到 Mailbox 硬件的寄存器，并发送中断到远端 CPU 。<br>从 CPU 作为远端 CPU 响应中断，从该寄存器读取，得知是 <code>ID=1</code> 。它在相应的 AMP 软件框架解析该 ID ，得知是 vring1 ，并间接得知“主 CPU 发送数据”，则在 vring1 读取请求，根据请求找到存储信息的物理地址和大小，并从中读取信息。<br>见以下例图，了解发送&#x2F;接收消息的流程：</p>
+<blockquote>
+<p>这里暂不提及共享内存在 AMP 架构的内存屏障（尤其是 virtio 的），仅专注 Mailbox 的概念和实现，后续会在 rpmsg 解析时深入展开。</p>
+</blockquote>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP-Interrupt-a53-and-e907-with-mailbox-message-transfer1.drawio.png"></div>
+
+<blockquote>
+<p>注意 VRING 的结构被简化了，它的索引值更新属于隐式更新，双方都有该索引值的“影子”数值。后续将在下一篇文档说明</p>
+</blockquote>
+<p>从 CPU 作为本地 CPU 往远端 CPU 发送信息的流程也是一样的。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP-Interrupt-a53-and-e907-with-mailbox-message-transfer2.drawio.png"></div>
+
+<h3 id="应用场景扩展"><a href="#应用场景扩展" class="headerlink" title="应用场景扩展"></a>应用场景扩展</h3><p>当然，以上的是跨架构+跨操作系统的例子。某些 SoC 厂商还支持把 SMP 架构“变”为 AMP 架构。比如一个 SoC 内有 4 个 ARMv8-Cortex-A53 核心，可以分出一个或多个核跑别的操作系统（如 RTOS 或 BareMetal ），其余核跑 Linux 内核。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/AMP2.drawio.png"></div>  
+
+<p>虽然说有 GIC SGI ，能使 A55 核之间发送中断，但是还少了一样，就是数据如何传递？可以在一个小块的连续物理内存空间，使用 FIFO 环形队列来实现这个功能，但需要自行编写相关驱动实现，且可选择性兼容 Mailbox 框架。又或者像全志那样，每个核心都有一个 msgbox(mailbox) ，不用 GIC SGI ，而是使用 Mailbox 。总得来说，跨操作系统之间的通信，相关底层驱动的实现由厂商来定义，可兼容 Mailbox 框架，又或走自己的接口，这里就不细究了。</p>
+<h1 id="Mailbox框架的使用场景"><a href="#Mailbox框架的使用场景" class="headerlink" title="Mailbox框架的使用场景"></a>Mailbox框架的使用场景</h1><p>学习 Mailbox 软件框架，需要有硬件支撑以及应用场景才能习得其本质。本节按顺序介绍硬件场景、驱动实现和使用场景。</p>
+<h2 id="硬件场景"><a href="#硬件场景" class="headerlink" title="硬件场景"></a>硬件场景</h2><p>本节使用全志 T 系列 SoC 芯片的架构为例，假设某款 SoC 芯片的 CPU 核心参数为：4个ARMv8-Cortex-A55 + 一个RiscV-E907 。它的 Mailbox 的硬件实现为 msgbox ，对应的硬件原理如下图所示：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/msgbox-struct-between-arm_and_riscv.drawio.png"></div>
+
+<p>由此可知，SoC 内部有两个 msgbox ，从逻辑上组成一个 mailbox 。而且，每个 msgbox 内有 4 条通道 channel ，每条通道有 32 字节用于存储信息。结合上节所讲的概念，我们仅需在 MSGBOX_ARM 和 MSGBOX_RiscV 内各使用一条通道，用于存储信息队列 ID 即可。其它通道可用作其它用途。</p>
+<p>通过以上的硬件实现可知，在 Mailbox 软件框架，除了需要声明一个结构体来描述一个 Mailbox 主控，还需要声明一个结构体来描述一个 Mailbox 通道。并且基于此，声明一个结构体来记录驱动给 Mailbox 框架提供的一系列方法函数。</p>
+<p>结合以上的硬件实现，在驱动实现中，需要定义一个 Mailbox 主控描述符，定义 4 个 Mailbox 通道描述符（一条通道兼顾 TX&#x2F;RX ）。</p>
+<h2 id="使用场景"><a href="#使用场景" class="headerlink" title="使用场景"></a>使用场景</h2><p>在全志 T 系列 SoC 芯片的硬件场景下，在实现信息传递 RPMsg 模块的过程中，需要选择从 Mailbox 框架请求一条通道用于传递信息队列的 ID 。<br>在当今的软件实现中，可以在设备树的 phandle 机制，来指定 Mailbox 主控和通道。在对应的驱动实现中，即可解析该属性去指定请求通道。</p>
+<p>另外，我们需要设置一系列的回调操作。当数据发送完成后，是否需要进行收尾操作？当接收到数据后，该如何处理数据？这些都需要设置回调函数进行处理。<br>所以需要声明一个结构体，它作为使用当前通道的用户，内部声明一系列的属性和回调函数，来定制它正在使用的通道。</p>
+<h1 id="Mailbox框架的结构体解析"><a href="#Mailbox框架的结构体解析" class="headerlink" title="Mailbox框架的结构体解析"></a>Mailbox框架的结构体解析</h1><p>基于以上的硬件场景和使用场景，Mailbox 框架声明了 4 个结构体：<code>struct mbox_controller</code> 、<code>struct mbox_chan</code> 、<code>mbox_chan_ops</code> 和 <code>struct mbox_client</code> 。</p>
+<p>这里仅做简单的介绍，在 <a href="#MailBox%E5%86%85%E9%83%A8%E6%B5%81%E7%A8%8B%E8%A7%A3%E6%9E%90">MailBox内部流程解析</a> 时详细说明。</p>
+<h2 id="mbox-controller"><a href="#mbox-controller" class="headerlink" title="mbox_controller"></a>mbox_controller</h2><p>控制器驱动向框架注册的控制器描述符。分为”驱动填写”和”框架私有”两组字段。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">mbox_controller</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device</span> *<span class="title">dev</span>;</span></span><br><span class="line">	<span class="type">const</span> <span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan_ops</span> *<span class="title">ops</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan</span> *<span class="title">chans</span>;</span></span><br><span class="line">	<span class="type">int</span> num_chans;</span><br><span class="line">	<span class="type">bool</span> txdone_irq;</span><br><span class="line">	<span class="type">bool</span> txdone_poll;</span><br><span class="line">	<span class="type">unsigned</span> txpoll_period;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan</span> *(*<span class="title">of_xlate</span>)(<span class="keyword">struct</span> <span class="title">mbox_controller</span> *<span class="title">mbox</span>,</span></span><br><span class="line"><span class="class">				      <span class="title">const</span> <span class="keyword">struct</span> <span class="title">of_phandle_args</span> *<span class="title">sp</span>);</span></span><br><span class="line">	<span class="comment">/* Internal to API */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">hrtimer</span> <span class="title">poll_hrt</span>;</span></span><br><span class="line">	<span class="type">spinlock_t</span> poll_hrt_lock;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">list_head</span> <span class="title">node</span>;</span></span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>见以下讲解：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>谁填</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>dev</code></td>
+<td><code>struct device *</code></td>
+<td>驱动</td>
+<td>后端设备 (<code>&amp;pdev-&gt;dev</code>)</td>
+</tr>
+<tr>
+<td><code>ops</code></td>
+<td><code>const struct mbox_chan_ops *</code></td>
+<td>驱动</td>
+<td>指向下面的 vtable</td>
+</tr>
+<tr>
+<td><code>chans</code></td>
+<td><code>struct mbox_chan *</code></td>
+<td>驱动</td>
+<td>通道数组首地址（驱动分配，框架接管状态管理）</td>
+</tr>
+<tr>
+<td><code>num_chans</code></td>
+<td><code>int</code></td>
+<td>驱动</td>
+<td><code>chans[]</code> 长度。sunxi 用 <code>hwdata-&gt;mbox_num_chans</code></td>
+</tr>
+<tr>
+<td><code>txdone_irq</code></td>
+<td><code>bool</code></td>
+<td>驱动</td>
+<td>该控制器能否用<strong>中断</strong>上报”上一条已被远端读走”（如果支持 TX-ACK IRQ）</td>
+</tr>
+<tr>
+<td><code>txdone_poll</code></td>
+<td><code>bool</code></td>
+<td>驱动</td>
+<td>控制器能<strong>读</strong>到 TX 状态但没有中断 → 用轮询。<strong><code>txdone_irq</code> 置位时此项被忽略</strong></td>
+</tr>
+<tr>
+<td><code>txpoll_period</code></td>
+<td><code>unsigned</code></td>
+<td>驱动</td>
+<td>轮询周期（ms）</td>
+</tr>
+<tr>
+<td><code>of_xlate</code></td>
+<td><code>fn*</code></td>
+<td>驱动</td>
+<td>把 DTS <code>&lt;&amp;msgbox x&gt;</code> 解析成具体的 <code>chan</code>。不提供则框架用默认 <code>of_mbox_index_xlate</code>（取 <code>args[0]</code>）</td>
+</tr>
+<tr>
+<td><code>poll_hrt</code></td>
+<td><code>struct hrtimer</code></td>
+<td><strong>框架私有</strong></td>
+<td>轮询模式下的高精度定时器</td>
+</tr>
+<tr>
+<td><code>poll_hrt_lock</code></td>
+<td><code>spinlock_t</code></td>
+<td><strong>框架私有</strong></td>
+<td>保护 <code>poll_hrt</code> 的自旋锁</td>
+</tr>
+<tr>
+<td><code>node</code></td>
+<td><code>struct list_head</code></td>
+<td><strong>框架私有</strong></td>
+<td>挂入全局 <code>mbox_cons</code> 链表的节点</td>
+</tr>
+</tbody></table>
+<h2 id="mbox-chan-ops"><a href="#mbox-chan-ops" class="headerlink" title="mbox_chan_ops"></a>mbox_chan_ops</h2><p>控制器驱动实现的<strong>操作表 (vtable)</strong>。框架通过它回调到具体硬件驱动。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan_ops</span> &#123;</span></span><br><span class="line">	<span class="type">int</span> (*send_data)(<span class="keyword">struct</span> mbox_chan *chan, <span class="type">void</span> *data);</span><br><span class="line">	<span class="type">int</span> (*flush)(<span class="keyword">struct</span> mbox_chan *chan, <span class="type">unsigned</span> <span class="type">long</span> timeout);</span><br><span class="line">	<span class="type">int</span> (*startup)(<span class="keyword">struct</span> mbox_chan *chan);</span><br><span class="line">	<span class="type">void</span> (*shutdown)(<span class="keyword">struct</span> mbox_chan *chan);</span><br><span class="line">	<span class="type">bool</span> (*last_tx_done)(<span class="keyword">struct</span> mbox_chan *chan);</span><br><span class="line">	<span class="type">bool</span> (*peek_data)(<span class="keyword">struct</span> mbox_chan *chan);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>见以下讲解：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>签名</th>
+<th>上下文</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>send_data</code></td>
+<td><code>int (*)(chan, *data)</code></td>
+<td><strong>原子&#x2F;不可睡眠</strong></td>
+<td>把消息提交给硬件发送。返回 <code>0</code>&#x3D;已接受；<code>-EBUSY</code>&#x3D;远端还没读走上一条（FIFO 满）。真正的”发送完成”要靠控制器另行调用 <code>mbox_chan_txdone()</code> 上报。</td>
+</tr>
+<tr>
+<td><code>flush</code></td>
+<td><code>int (*)(chan, timeout)</code></td>
+<td>阻塞上下文</td>
+<td>client 要求阻塞发送但不允许睡眠时调用；典型实现是忙等 FIFO 排空。</td>
+</tr>
+<tr>
+<td><code>startup</code></td>
+<td><code>int (*)(chan)</code></td>
+<td><strong>可睡眠</strong></td>
+<td>client 申请通道时调用。控制器可在此初始化硬件（开中断、清 FIFO）。此后必须把收到的数据经 <code>mbox_chan_received_data()</code> 上抛。</td>
+</tr>
+<tr>
+<td><code>shutdown</code></td>
+<td><code>void (*)(chan)</code></td>
+<td><strong>可睡眠</strong></td>
+<td>client 释放通道时调用，关闭硬件并停止上抛数据。</td>
+</tr>
+<tr>
+<td><code>last_tx_done</code></td>
+<td><code>bool (*)(chan)</code></td>
+<td>可睡眠&#x2F;阻塞</td>
+<td><strong>仅当 <code>txdone_poll=true</code> 且 <code>txdone_irq=false</code> 时使用</strong>。框架轮询”上一条是否发完”。</td>
+</tr>
+<tr>
+<td><code>peek_data</code></td>
+<td><code>bool (*)(chan)</code></td>
+<td><strong>原子</strong></td>
+<td>检查是否有收到但未读的数据。</td>
+</tr>
+</tbody></table>
+<h2 id="mbox-chan"><a href="#mbox-chan" class="headerlink" title="mbox_chan"></a>mbox_chan</h2><p><strong>框架管理的”通道软件状态”</strong>。注意: 除了 <code>con_priv</code>，其它字段几乎都由 <strong>mailbox 框架</strong>维护，控制器驱动不应直接读写。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_controller</span> *<span class="title">mbox</span>;</span></span><br><span class="line">	<span class="type">unsigned</span> txdone_method;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_client</span> *<span class="title">cl</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">completion</span> <span class="title">tx_complete</span>;</span></span><br><span class="line">	<span class="type">void</span> *active_req;</span><br><span class="line">	<span class="type">unsigned</span> msg_count, msg_free;</span><br><span class="line">	<span class="type">void</span> *msg_data[MBOX_TX_QUEUE_LEN];</span><br><span class="line">	<span class="type">spinlock_t</span> lock; <span class="comment">/* Serialise access to the channel */</span></span><br><span class="line">	<span class="type">void</span> *con_priv;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>见以下讲解：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>谁维护</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mbox</code></td>
+<td><code>struct mbox_controller *</code></td>
+<td>框架</td>
+<td>反指所属控制器 (<code>register</code> 时框架写入 <code>chan-&gt;mbox = mbox</code>)</td>
+</tr>
+<tr>
+<td><code>txdone_method</code></td>
+<td><code>unsigned</code></td>
+<td>框架</td>
+<td>本通道实际采用的完成方式 (<code>TXDONE_BY_IRQ/POLL/ACK</code>)，<code>register</code> 时定</td>
+</tr>
+<tr>
+<td><code>cl</code></td>
+<td><code>struct mbox_client *</code></td>
+<td>框架</td>
+<td>当前持有本通道的 client。无主时为 <code>NULL</code></td>
+</tr>
+<tr>
+<td><code>tx_complete</code></td>
+<td><code>struct completion</code></td>
+<td>框架</td>
+<td>阻塞式发送的完成量 (<code>tx_block=true</code> 时 <code>mbox_send_message</code> 在此 wait)</td>
+</tr>
+<tr>
+<td><code>active_req</code></td>
+<td><code>void *</code></td>
+<td>框架</td>
+<td>记录正在发送信息的请求 hook ，当传输完成后根据此进行收尾操作（tx_done）</td>
+</tr>
+<tr>
+<td><code>msg_count</code> &#x2F; <code>msg_free</code></td>
+<td><code>unsigned</code></td>
+<td>框架</td>
+<td>TX 环形队列的”已排队条数”与”下一空槽下标”</td>
+</tr>
+<tr>
+<td><code>msg_data[20]</code></td>
+<td><code>void *[]</code></td>
+<td>框架</td>
+<td>每通道 <strong>20 深度</strong> (<code>MBOX_TX_QUEUE_LEN</code>) 的环形缓冲，暂存待发消息</td>
+</tr>
+<tr>
+<td><code>lock</code></td>
+<td><code>spinlock_t</code></td>
+<td>框架</td>
+<td>序列化对本通道的访问</td>
+</tr>
+<tr>
+<td><code>con_priv</code></td>
+<td><code>void *</code></td>
+<td><strong>驱动</strong></td>
+<td>控制器驱动挂私有数据的<strong>唯一合法钩子</strong></td>
+</tr>
+</tbody></table>
+<h2 id="mbox-client"><a href="#mbox-client" class="headerlink" title="mbox_client"></a>mbox_client</h2><p><strong>消费者侧</strong>: 任何想通过 mailbox 收发消息的驱动 (rpmsg 主从、remoteproc、SCMI 等) 都要实例化一个。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">mbox_client</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device</span> *<span class="title">dev</span>;</span></span><br><span class="line">	<span class="type">bool</span> tx_block;</span><br><span class="line">	<span class="type">unsigned</span> <span class="type">long</span> tx_tout;</span><br><span class="line">	<span class="type">bool</span> knows_txdone;</span><br><span class="line"></span><br><span class="line">	<span class="type">void</span> (*rx_callback)(<span class="keyword">struct</span> mbox_client *cl, <span class="type">void</span> *mssg);</span><br><span class="line">	<span class="type">void</span> (*tx_prepare)(<span class="keyword">struct</span> mbox_client *cl, <span class="type">void</span> *mssg);</span><br><span class="line">	<span class="type">void</span> (*tx_done)(<span class="keyword">struct</span> mbox_client *cl, <span class="type">void</span> *mssg, <span class="type">int</span> r);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>见以下讲解：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>dev</code></td>
+<td><code>struct device *</code></td>
+<td>client 所属设备</td>
+</tr>
+<tr>
+<td><code>tx_block</code></td>
+<td><code>bool</code></td>
+<td><code>mbox_send_message</code> 是否<strong>阻塞</strong>到数据真正发出</td>
+</tr>
+<tr>
+<td><code>tx_tout</code></td>
+<td><code>unsigned long</code></td>
+<td>阻塞模式下的最大等待 ms；超时视为失败</td>
+</tr>
+<tr>
+<td><code>knows_txdone</code></td>
+<td><code>bool</code></td>
+<td>client 能否自己推进 TX 状态机 (通常指收到了某种 ACK 包)。<strong>控制器已有 TX-IRQ 时此项无效</strong></td>
+</tr>
+<tr>
+<td><code>rx_callback</code></td>
+<td><code>void (*)(cl, *mssg)</code></td>
+<td><strong>原子回调</strong>: 控制器收到数据时通过它上抛给 client</td>
+</tr>
+<tr>
+<td><code>tx_prepare</code></td>
+<td><code>void (*)(cl, *mssg)</code></td>
+<td><strong>原子回调</strong>: 发送前让 client 准备负载 (可选)</td>
+</tr>
+<tr>
+<td><code>tx_done</code></td>
+<td><code>void (*)(cl, *mssg, r)</code></td>
+<td><strong>原子回调</strong>: 通知 client 本次发送完成 (<code>r</code> 为结果码)</td>
+</tr>
+</tbody></table>
+<h2 id="四者的协同关系"><a href="#四者的协同关系" class="headerlink" title="四者的协同关系"></a>四者的协同关系</h2><div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/mailbox-struct-relationship.drawio.png"></div>
+
+<h1 id="Mailbox框架API解析"><a href="#Mailbox框架API解析" class="headerlink" title="Mailbox框架API解析"></a>Mailbox框架API解析</h1><p>了解 Mailbox 框架提供的结构体后，接下来了解它提供的 API 接口，Mailbox 框架使用 Provider-Customer 机制，管理它的驱动和用户。</p>
+<h2 id="For-Provider"><a href="#For-Provider" class="headerlink" title="For-Provider"></a>For-Provider</h2><h3 id="驱动注册-注销"><a href="#驱动注册-注销" class="headerlink" title="驱动注册&#x2F;注销"></a>驱动注册&#x2F;注销</h3><blockquote>
+<ul>
+<li>声明：<code>include/linux/mailbox_controller.h</code></li>
+<li>实现：全部在 <code>drivers/mailbox/mailbox.c</code>（mailbox 框架 provider 侧）</li>
+</ul>
+</blockquote>
+<p>如果想要实现一个 Mailbox 驱动，首先是调用 Mailbox 框架提供的注册&#x2F;注销接口：</p>
+<ul>
+<li>mbox_controller_register(mbox) ：可睡眠。把一个控制器及其通道登记到 mailbox 框架，使 client 可经 <code>mbox_request_channel</code> 申请到这些通道。这是最底层、非托管的注册原语。</li>
+<li>mbox_controller_unregister(mbox) ：可睡眠。register 的逆操作，把控制器从框架摘除并释放所有通道资源。可睡眠。</li>
+<li>devm_mbox_controller_register(dev, mbox) ：可睡眠。devres（device-managed resource）托管的 <code>mbox_controller_register</code>。内部仍调用 register，但额外登记一条 devres，使控制器在 <strong>设备 remove &#x2F; probe 失败时自动注销</strong>，驱动无需手写 remove() 反注册代码。返回 0 或负错误码。</li>
+<li>devm_mbox_controller_unregister(dev, mbox) ：可睡眠。devres 托管的<strong>显式</strong>注销，既调 unregister 把控制器摘链，又把对应那条 devres 记录并移除。因为设备移除时 devres 已自动注销，仅当需要在 <strong>设备 remove 之前</strong> 就提前注销（如要保证某种拆链顺序）才用。</li>
+</ul>
+<h3 id="发送-接收数据时的回调"><a href="#发送-接收数据时的回调" class="headerlink" title="发送&#x2F;接收数据时的回调"></a>发送&#x2F;接收数据时的回调</h3><blockquote>
+<ul>
+<li>声明：<code>include/linux/mailbox_controller.h</code>（均标注 <code>/* atomic */</code>）</li>
+<li>实现：<code>drivers/mailbox/mailbox.c</code></li>
+</ul>
+</blockquote>
+<p>这是给 Mailbox 驱动的中断处理程序调用的，视驱动和硬件的功能而定。<br>假设 Mailbox 硬件支持 RX 中断和 TX 中断，而且 TX 中断的触发类型是 ACK 。</p>
+<ul>
+<li>mbox_chan_received_data(chan, mssg) ：不可睡眠。当 Mailbox 驱动响应 RX 中断后，表示远端组件已发送数据到本地 CPU ，这时调用该 API 进行<strong>上行通知回调</strong>，把”收到数据 &#x2F; 发送完成”上报给框架再分发给 client。</li>
+<li>mbox_chan_txdone(chan, r) ：不可睡眠。Client 通过绑定的 Channel 发送数据后，当发送完成时，Mailbox 硬件发出 TX-ACK 中断。对应驱动的 TX-ACK ISR 调用该函数，推动 TX 状态机。<strong>仅在 <code>txdone_irq</code> 模式有效</strong>。</li>
+</ul>
+<h2 id="For-Customer"><a href="#For-Customer" class="headerlink" title="For-Customer"></a>For-Customer</h2><blockquote>
+<ul>
+<li>声明：<code>include/linux/mailbox_client.h</code></li>
+<li>实现：<code>drivers/mailbox/mailbox.c</code></li>
+</ul>
+</blockquote>
+<h3 id="通道请求-释放"><a href="#通道请求-释放" class="headerlink" title="通道请求&#x2F;释放"></a>通道请求&#x2F;释放</h3><p>如果想让用户（内核模块）指定使用 Mailbox 的 Channel ，首先是调用 Mailbox 框架提供的通道请求接口：</p>
+<ul>
+<li>mbox_request_channel(cl, index) ：可睡眠。client 通道申请的 API 接口。按 client DT 的 <code>mboxes</code> 属性 + index 定位 controller 和 channel，<strong>独占绑定</strong>到 client、。不可在原子上下文调用（持 <code>con_mutex</code>、<code>of_parse_phandle_with_args</code>、<code>startup</code> 可睡眠）。成功返回 <code>chan</code>，失败返回 <code>ERR_PTR(-ENODEV/-EPROBE_DEFER/-EBUSY/-EINVAL/ret)</code>。</li>
+<li>mbox_request_channel_byname(cl, name) ：client 用 DT <strong>名字</strong>（<code>mbox-names</code>）申请通道。是 <code>mbox_request_channel</code> 的名字解析壳层，仅支持 DT 。</li>
+</ul>
+<p>当用户不再使用 Mailbox 通道后，调用以下 API 释放：</p>
+<ul>
+<li>mbox_free_channel(chan) ：<code>mbox_request_channel</code> 的逆操作，client 释放通道独占，使其可被重新申请。可睡眠（<code>shutdown</code> 可睡眠）。</li>
+</ul>
+<h3 id="信息发送"><a href="#信息发送" class="headerlink" title="信息发送"></a>信息发送</h3><p>当用户请求并获取到指定的 Channel 后，可以往该 Channel 发送数据。</p>
+<ul>
+<li>mbox_send_message(chan, mssg) ：不可睡眠。client 发送消息入口。把 <code>mssg</code> 压入通道环形队列并触发硬件发送；若 client 设 <code>tx_block=true</code> ，则阻塞等 TX 完成（带超时），超时以 <code>-ETIME</code> 结算。返回负值&#x3D;失败（<code>-EINVAL</code>&#x2F;<code>-ENOBUFS</code>&#x2F;<code>-ETIME</code>），否则返回 <code>add_to_rbuf</code> 的索引 <code>t</code>。</li>
+</ul>
+<p>注意：</p>
+<ol>
+<li>若 client 设 <code>tx_block=true</code> ，阻塞模式不可在原子上下文调用。</li>
+<li>该函数并没有参数去指定信息长度，需要 Provider 和 Customer 双方隐式约定。</li>
+</ol>
+<h3 id="信息发送完成后的回调"><a href="#信息发送完成后的回调" class="headerlink" title="信息发送完成后的回调"></a>信息发送完成后的回调</h3><p>当 Mailbox 驱动既不支持 txdone_irq ，也不支持 txdone_poll 时，Mailbox 框架会认定为 txdone 需要 client 手动发出回调。client 需要调用 mbox_client_txdone() 来手动触发 txdone 。</p>
+<ul>
+<li>mbox_client_txdone(chan, r)：不可睡眠。<strong>ACK 模式</strong>下 client 主动推 TX 状态机的入口。当控制器无法感知 TX 完成（无 IRQ、非 POLL），client 自己收到协议层 ACK 后调它告诉框架”上次发送完成”。仅 <code>TXDONE_BY_ACK</code> 模式有效。</li>
+</ul>
+<h3 id="信息刷新"><a href="#信息刷新" class="headerlink" title="信息刷新"></a>信息刷新</h3><p>该功能取决于 Mailbox 驱动是否实现了 mbox_chan_ops-&gt;flush 。</p>
+<ul>
+<li>mbox_flush(chan, timeout)：不可睡眠。冲刷通道，强制把已提交但未发完的在飞数据冲出去（控制器通常 busy-loop 等数据 flush 完）。用于 client 需要阻塞式传输但当前上下文不能 sleep 的场景。</li>
+</ul>
+<h3 id="检查收到但未处理信息"><a href="#检查收到但未处理信息" class="headerlink" title="检查收到但未处理信息"></a>检查收到但未处理信息</h3><p>该功能取决于 Mailbox 驱动是否实现了 mbox_chan_ops-&gt;peek_data 。</p>
+<ul>
+<li>mbox_client_peek_data(chan)：不可睡眠。Client 主动询问 Mailbox 控制器，查询是否有收到但未上报的数据。控制器 <code>peek_data</code> 实现不可睡眠。如果有则返回 Ture ，否则返回 False 。</li>
+</ul>
+<h1 id="MailBox框架的内部流程解析"><a href="#MailBox框架的内部流程解析" class="headerlink" title="MailBox框架的内部流程解析"></a>MailBox框架的内部流程解析</h1><p>了解 Mailbox 框架提供的 API 接口后，下一步是了解怎么去使用它们。继续按 Provider 和 Customer 拆分讲解。</p>
+<h2 id="For-Provider-1"><a href="#For-Provider-1" class="headerlink" title="For-Provider"></a>For-Provider</h2><p>这里指导怎么去写一个 Mailbox 驱动。</p>
+<h3 id="环境说明"><a href="#环境说明" class="headerlink" title="环境说明"></a>环境说明</h3><p>第一步是先说明硬件环境和在设备树中的表示。</p>
+<h4 id="硬件环境"><a href="#硬件环境" class="headerlink" title="硬件环境"></a>硬件环境</h4><p>结合上小节提供的硬件场景，它的 Mailbox 的硬件实现为 msgbox ，对应的硬件原理如下图所示：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/msgbox-struct-between-arm_and_riscv_with_apb.drawio.png"></div>
+
+<blockquote>
+<p>假设它不支持 TX-ACK 中断。</p>
+</blockquote>
+<p>使用 <code>struct mbox_controller</code> 来描述这个控制器，相关的字段为：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">.num_chans	= <span class="number">4</span>,</span><br><span class="line">.txdone_irq	= <span class="literal">false</span>,</span><br><span class="line">.txdone_poll	= <span class="literal">true</span>,</span><br><span class="line">.txpoll_period	= <span class="number">5</span>,	<span class="comment">// ms</span></span><br><span class="line">.of_xlate	= xxx_mailbox_xlate,	<span class="comment">// #mbox-cells = &lt;1&gt;; 需指定通道</span></span><br></pre></td></tr></table></figure>
+
+<p>另外，CPU 通过 AHB 总线访问 msgbox 时需要的 reset 和 clk 节点，它们也需要被记录，Mailbox 驱动需要记录它们。</p>
+<h4 id="在设备树中的表示"><a href="#在设备树中的表示" class="headerlink" title="在设备树中的表示"></a>在设备树中的表示</h4><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">msgbox: msgbox@<span class="number">3003000</span> &#123;</span><br><span class="line">	compatible = <span class="string">&quot;allwinner,sunXiwXX-msgbox&quot;</span>;</span><br><span class="line">	<span class="meta">#mbox-cells = <span class="string">&lt;1&gt;</span>;</span></span><br><span class="line">	reg = &lt;<span class="number">0x0</span> <span class="number">0x03003000</span> <span class="number">0x0</span> <span class="number">0x1000</span>&gt;,</span><br><span class="line">		&lt;<span class="number">0x0</span> <span class="number">0x01a06000</span> <span class="number">0x0</span> <span class="number">0x1000</span>&gt;;</span><br><span class="line">	interrupts = &lt;GIC_SPI <span class="number">0</span> IRQ_TYPE_LEVEL_HIGH&gt;;</span><br><span class="line">	clocks = &lt;&amp;ccu CLK_BUS_MSGBOX_CPUX_AHB&gt;;</span><br><span class="line">	clock-names = <span class="string">&quot;msgbox&quot;</span>;</span><br><span class="line">	resets = &lt;&amp;ccu RST_BUS_MSGBOX_CPUX&gt;;</span><br><span class="line">	reset-names = <span class="string">&quot;rst&quot;</span>;</span><br><span class="line">	local_id = &lt;<span class="number">0</span>&gt;;</span><br><span class="line">	status = <span class="string">&quot;okay&quot;</span>;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>从这个设备树获取到以下消息：</p>
+<ul>
+<li><code>#mbox-cells</code> ：Client 指定 Mailbox 对应的设备树节点的同时，还需指定通道。</li>
+<li><code>reg</code> ：分别对应 MSGBOX_ARM 和 MSGBOX_RiscV 的寄存器基地址。</li>
+<li><code>interrupts</code> ：对应 MSGBOX_ARM 的 RX 中断。</li>
+<li><code>clocks</code> 和 <code>resets</code> ：A55 通过 AHB 总线访问 MSGBOX_ARM 和 MSGBOX_RiscV 所需的 Clock 和 Reset 。</li>
+<li><code>local_id</code> ：非 Mailbox 框架专属，Mailbox 驱动自定义的属性，用于定位 MSGBOX_ARM 和 MSGBOX_RiscV（如果不懂可以忽略）。</li>
+</ul>
+<h3 id="初始化（probe）"><a href="#初始化（probe）" class="headerlink" title="初始化（probe）"></a>初始化（probe）</h3><p>当驱动和设备通过 of_match_table 和 compatible 匹配后，调用 <code>struct platform_driver</code>-&gt;probe() 。总得来说，该函数的调用流程如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/linux-msgbox-flow-init.drawio.png"></div>
+
+<p>逐步内部流程：</p>
+<table>
+<thead>
+<tr>
+<th align="center">步骤</th>
+<th align="center">代码</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">1</td>
+<td align="center"><code>of_device_get_match_data(&amp;pdev-&gt;dev)</code></td>
+<td>用设备树的 <code>compatible</code> 匹配 <code>xxx_mailbox_of_match[]</code>，取出对应平台的 <code>struct xxx_mailbox_hwdata *</code>（比如包含：最大的通道数量和单个通道的字节长度）</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td align="center"><code>devm_kzalloc(... sizeof(struct xxx_mailbox) ...)</code></td>
+<td>给 <code>struct xxx_mailbox</code> 分配空间</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td align="center">填 <code>chip-&gt;hwdata/pdev/dev</code></td>
+<td>把 match data、pdev、dev 存进 <code>struct xxx_mailbox</code></td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td align="center"><code>devm_kcalloc(... mbox_num_chans ...)</code></td>
+<td>分配 <code>mbox_chan[]</code> 数组（如 4 个 chan）</td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td align="center"><code>chans[i].con_priv = chip</code></td>
+<td><strong>关键回指</strong>：每个 chan 的 <code>con_priv</code> 指向 chip，<code>to_xxx_mailbox(chan)</code> 由此取回 chip</td>
+</tr>
+<tr>
+<td align="center">6</td>
+<td align="center"><code>[TXDONE_IRQ] spin_lock_init(&amp;chip-&gt;lock)</code></td>
+<td>如果支持 TX-ACK 中断，初始化自旋锁，保护中断上下文（write_handler）和进程上下文的数据一致性</td>
+</tr>
+<tr>
+<td align="center">7</td>
+<td align="center"><code>xxx_mailgbox_resource_get(chip)</code></td>
+<td>获取 clk &#x2F; reset &#x2F; 内存映射 &#x2F; local_id &#x2F; irq 并注册 ISR</td>
+</tr>
+<tr>
+<td align="center">8</td>
+<td align="center"><code>sunxi_msgbox_hw_init(chip)</code></td>
+<td>deassert reset + enable clk + 关所有中断</td>
+</tr>
+<tr>
+<td align="center">9</td>
+<td align="center">组装 <code>struct xxx_mailbox</code></td>
+<td>包括：ops 表、chans、of_xlate、txdone 策略</td>
+</tr>
+<tr>
+<td align="center">9-1</td>
+<td align="center"><code>chip-&gt;controller.txdone_irq = true</code></td>
+<td>如果支持 TX-ACK 中断，则指定 txdone_irq</td>
+</tr>
+<tr>
+<td align="center">9-2</td>
+<td align="center"><code>chip-&gt;controller.txdone_poll = true</code></td>
+<td>如果不支持 TX-ACK 中断，则指定 txdone_poll</td>
+</tr>
+<tr>
+<td align="center">10</td>
+<td align="center"><code>platform_set_drvdata(pdev, chip)</code></td>
+<td>把 chip 挂到 pdev，供 <code>remove/suspend/resume</code> 取回</td>
+</tr>
+<tr>
+<td align="center">11</td>
+<td align="center"><code>devm_mbox_controller_register()</code></td>
+<td>注册到 mailbox 框架</td>
+</tr>
+</tbody></table>
+<hr>
+<p>以下是 devm_mbox_controller_register() 的调用流程：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/linux-devm_mbox_controller_register_flowchart.drawio.png"></div>
+
+<p>这里专注讲解 mbox_controller_register() 流程：</p>
+<table>
+<thead>
+<tr>
+<th align="center">步骤</th>
+<th align="center">流程</th>
+<th>详情</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">1</td>
+<td align="center">Sanity check</td>
+<td><code>mbox / mbox-&gt;dev / mbox-&gt;ops / mbox-&gt;num_chans</code> 任一为空 → <code>-EINVAL</code></td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td align="center">确定 TX 完成机制</td>
+<td><code>txdone_irq</code> → <code>txdone=TXDONE_BY_IRQ</code>；否则 <code>txdone_poll</code> → <code>txdone=TXDONE_BY_POLL</code>；二者皆无 → <code>txdone=TXDONE_BY_ACK</code></td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td align="center">POLL 模式特例</td>
+<td>若选 POLL，必须有 <code>ops-&gt;last_tx_done</code>（否则报错返回）；并 <code>hrtimer_init(poll_hrt)</code> 设回调 <code>txdone_hrtimer</code>、<code>spin_lock_init(poll_hrt_lock)</code></td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td align="center">初始化每个 channel</td>
+<td><code>chan-&gt;cl=NULL</code>、<code>chan-&gt;mbox=mbox</code>（回指）、<code>chan-&gt;txdone_method=txdone</code>、<code>spin_lock_init(chan-&gt;lock)</code></td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td align="center">DT 翻译</td>
+<td>若驱动未提供 <code>of_xlate</code>，默认用 <code>of_mbox_index_xlate</code>（按 DTS 第 0 个 arg 索引 chans[]）</td>
+</tr>
+<tr>
+<td align="center">6</td>
+<td align="center">挂全局链表</td>
+<td>持 <code>con_mutex</code>，<code>list_add_tail(&amp;mbox-&gt;node, &amp;mbox_cons)</code>，解锁</td>
+</tr>
+</tbody></table>
+<hr>
+<p>这里有必要说明 Mailbox 框架要求驱动对 txdone 的处理方式。在 Mailbox 框架中，规定处理方式的优先级，从高到低依次是：中断-&gt;POLL-&gt;NONE 。<br>在 <code>struct mbox_controller</code> 结构体中，它的字段 <code>txdone_irq</code> 和 <code>txdone_poll</code> 是互斥的，且 <code>txdone_irq</code> 优先级最高。如果对应的控制器不支持 TX-ACK 中断，则：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">.txdone_irq = false, </span><br><span class="line">.txdone_poll = true,</span><br></pre></td></tr></table></figure>
+<p>至于 <code>NONE</code> ，则是 Client 与 Mailbox 框架的约定。Client 请求的 Channel 是 txdone_poll ，则 Client 可根据自身使用场景，设 knows_txdone 为 True ，要求 Mailbox 框架不能主动触发 txdone ，即 <code>NONE</code> 。当 Client 发送完数据后，需等待来自远端组件的 ACK 信息，再自行调用 mbox_client_txdone() ，以此表示当前 TX 状态为 Done 。</p>
+<h3 id="mbox-chan-ops实现"><a href="#mbox-chan-ops实现" class="headerlink" title="mbox_chan_ops实现"></a>mbox_chan_ops实现</h3><p>根据硬件功能和特性实现，不会过多详细说明。</p>
+<h4 id="startup"><a href="#startup" class="headerlink" title="startup"></a>startup</h4><p>Client 请求 Channel 时被调用，该函数的流程一般是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>刷新通道，把通道内的数据清除</li>
+<li>把该通道对应的 IRQ Pending 清除</li>
+<li>使能该通道的 RX 中断</li>
+<li>如果支持，使能该通道的 TX-ACK 中断</li>
+</ol>
+<h4 id="send-data"><a href="#send-data" class="headerlink" title="send_data"></a>send_data</h4><p>Client 通过 Channel 发送数据时被调用，该函数的流程一般是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>如果支持 TX-ACK 中断，获取自旋锁</li>
+<li>检查 TX 通道的空闲空间，如果无空闲空间，则发出报错信息并退出</li>
+<li>把数据写入 TX 通道</li>
+<li>如果支持 TX-ACK 中断，释放自旋锁</li>
+</ol>
+<p>注意：该函数并没有参数去指定信息长度，需要 Provider 和 Customer 双方隐式约定。</p>
+<h4 id="last-tx-done"><a href="#last-tx-done" class="headerlink" title="last_tx_done"></a>last_tx_done</h4><p>如果控制器不支持 TX-ACK 中断，则需要实现该回调。<br>当 Client 通过 Channel 发送数据后，如果 <code>chan-&gt;txdone_method=TXDONE_BY_POLL</code> ，则调用该函数，该函数的流程一般是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>访问写寄存器，查看 Channel 是否有空闲空间（变相证明数据已发送完成）。如果有，返回 True ，否则返回 False 。</li>
+</ol>
+<h4 id="peek-data"><a href="#peek-data" class="headerlink" title="peek_data"></a>peek_data</h4><p>Client 检查 Channel 是否收到数据但没有上报，期间会调用该函数，该函数的流程一般是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>访问读寄存器，查看是否收到数据但没有上报。如果有，返回 True ，否则返回 False 。</li>
+</ol>
+<h4 id="shutdown"><a href="#shutdown" class="headerlink" title="shutdown"></a>shutdown</h4><p>Client 释放 Channel 时被调用，该函数的流程一般是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>关闭中断</li>
+<li>清除 IRQ Pending</li>
+<li>尝试把通道内的数据清除</li>
+</ol>
+<h3 id="中断处理函数"><a href="#中断处理函数" class="headerlink" title="中断处理函数"></a>中断处理函数</h3><p>大多数的 Mailbox 驱动的 ISR 是运行在中断上下文，因为重点在于信息转存和检索。<br>该中断处理函数分为 RX 中断处理和 TX-ACK 中断处理。对应的中断信号以 Channel 为对象，但实际多数 Mailbox 控制器是一条中断信号对应多条 Channel ，所以需要访问寄存器确认是哪条 Channel 发出的 IRQ Pending 。还有，一条 Channel 支持 RX 和 TX ，RX 中断是必须的，当 Channel 接收到来自远端组件的数据时，需要发送 RX 中断告知本地 CPU ；而 TX 中断是可选的，当本地 CPU 发送数据到 Channel 并被远端组件接收后，可选择性发送 TX-ACK 中断告知本地 CPU 。</p>
+<h4 id="RX中断处理"><a href="#RX中断处理" class="headerlink" title="RX中断处理"></a>RX中断处理</h4><p>以下是 RX 中断处理函数的大致流程：</p>
+<ol>
+<li>遍历所有 Channel ，并定位对应的寄存器，查看是否存在 RX IRQ Pending ，是表示有数据过来，进行下一步操作。</li>
+<li>从 Channel 对应的寄存器读取数据，数据长度需与 Client 隐式约定。</li>
+<li>调用 Mailbox 框架提供的 API 接口 mbox_chan_received_data() ，内部实现是调用 client 的回调函数 rx_callback() 。</li>
+<li>把该通道对应的 RX IRQ Pending 清除。</li>
+</ol>
+<p>注意：不能在中断上下文停留太久，数据处理应当放在进程上下文进行。所以 client 的回调函数 rx_callback() ，其内部实现应把数据存储，唤醒工作线程来处理该数据。</p>
+<h4 id="TX-ACK中断处理"><a href="#TX-ACK中断处理" class="headerlink" title="TX-ACK中断处理"></a>TX-ACK中断处理</h4><p>以下是 TX-ACK 中断处理函数的大致流程：</p>
+<ol>
+<li>遍历所有 Channel ，并定位对应的寄存器，查看是否存在 TX IRQ Pending ，并检查 Channel 内是否还有空闲空间，是则进行下一步操作。</li>
+<li>调用 Mailbox 框架提供的 API 接口 mbox_chan_txdone() ，内部实现是调用 Mailbox 框架的内部函数 tx_tick() 。</li>
+<li>tx_tick() 内部的流程为：如果仍有数据未写入到 Channel ，则调用 msg_submit() 发送。然后调用 client 的回调函数 tx_done() ，一般是把存储数据的内存空间释放。</li>
+<li>把该通道对应的 TX IRQ Pending 清除。</li>
+</ol>
+<p>注意：不能在中断上下文停留太久，数据后处理操作应当放在进程上下文进行。所以 client 的回调函数 tx_done() ，其内部实现应把数据存储，唤醒工作线程来处理该数据。</p>
+<h3 id="TX-POLL处理"><a href="#TX-POLL处理" class="headerlink" title="TX-POLL处理"></a>TX-POLL处理</h3><p>如果 Mailbox 驱动不支持 TX-ACK 中断处理，则采用 TX-POLL 处理数据后处理操作。在 Mailbox 框架的内部函数 msg_submit() ，当调用驱动提供的回调函数 send_data() 后，设置定时器，定时调用 txdone_hrtimer() 。该函数调用驱动提供的回调函数 last_tx_done() ，检查 Channel 是否有空闲空间（变相证明数据已发送完成）。如果有，返回 True ，调用 tx_tick() 。</p>
+<h3 id="TX-ACK处理"><a href="#TX-ACK处理" class="headerlink" title="TX-ACK处理"></a>TX-ACK处理</h3><p>这和 Channel 的 txdone 方式有关。如果 Client 指定该 Channel 的 txdone 方式为 TXDONE_BY_ACK ，需要满足两个条件：</p>
+<ol>
+<li>Channel 的 txdone 方式为 TXDONE_BY_POLL ，且所属的控制器的 txdone_poll 为 True ，txdone_irq 为 False 。</li>
+<li>Client 的 knows_txdone 为 True ，表示由 Client 主动处理 txdone 操作。</li>
+</ol>
+<p>根据以上条件可知， Mailbox 驱动的 TX-ACK 中断 ISR 就没有实现的必要了。</p>
+<h2 id="For-Customer-1"><a href="#For-Customer-1" class="headerlink" title="For-Customer"></a>For-Customer</h2><p>了解 Provider 的实现后，现在来到重头戏，是内核模块作为 Mailbox Customer ，在 Mailbox 框架请求通道、发送数据、接收数据和释放通道的完整使用周期。我们以下的说明以 Linux Remoteproc+Virtio_rpmsg_bus 框架为基础。</p>
+<h3 id="通道请求"><a href="#通道请求" class="headerlink" title="通道请求"></a>通道请求</h3><p>在 Remoteproc 驱动，可根据属性 <code>mboxes</code> 和 <code>mbox-names</code> 向 Mailbox 框架请求通道，见以下例子：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* 控制 E907 启动的主控 */</span></span><br><span class="line">e907_rproc: e907_rproc@<span class="number">1</span>a00000 &#123;</span><br><span class="line">	mboxes = &lt;&amp;msgbox <span class="number">0</span>&gt;, &lt;&amp;msgbox <span class="number">2</span>&gt;;</span><br><span class="line">	mbox-names = <span class="string">&quot;arm-kick&quot;</span>, <span class="string">&quot;arm-standby&quot;</span>;</span><br><span class="line">	...</span><br><span class="line">	status = <span class="string">&quot;okay&quot;</span>;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>注意属性 <code>mboxes</code> 和 <code>mbox-names</code> 是 Mailbox 框架专属的。</p>
+<p>在正式请求通道之前，需要基于 <code>struct mbox_client</code> 定义一个实例对象，见以下结构体的声明：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rproc_mbox</span> &#123;</span></span><br><span class="line">	<span class="comment">/* 记录指定请求的 Channel */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_chan</span> *<span class="title">chan</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mbox_client</span> <span class="title">client</span>;</span></span><br><span class="line">	<span class="comment">/* 处理 RX 数据的线程 */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">task_struct</span> *<span class="title">rx_daemon</span>;</span></span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">xxx_rproc</span> &#123;</span></span><br><span class="line">	...</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc_mbox</span> <span class="title">mb</span>;</span></span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>接下来进行 Mailbox 通道请求操作：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">xxx_rproc_request_mbox</span><span class="params">(<span class="keyword">struct</span> rproc *rproc)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">xxx_rproc</span> *<span class="title">chip</span> =</span> rproc-&gt;priv;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">device</span> *<span class="title">dev</span> =</span> &amp;rproc-&gt;dev;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 步骤1: 初始化 mailbox 客户端回调结构 */</span></span><br><span class="line">    <span class="comment">/* 步骤1-1: 设置 rx_callback() ，接收数据时被调用 */</span></span><br><span class="line">    chip-&gt;mb.client.rx_callback = xxx_rproc_mb_rx_callback;</span><br><span class="line">    <span class="comment">/* 步骤1-2: 设置 tx_done() ，在发送数据的收尾阶段被调用 */</span></span><br><span class="line">    chip-&gt;mb.client.tx_done = xxx_rproc_mb_tx_done;</span><br><span class="line">    chip-&gt;mb.client.tx_block = <span class="literal">false</span>;          <span class="comment">// 非阻塞模式</span></span><br><span class="line">    chip-&gt;mb.client.dev = dev-&gt;parent;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 步骤2: 通过设备树名称 &quot;arm-kick&quot; 请求 mailbox 通道 */</span></span><br><span class="line">    chip-&gt;mb.chan = mbox_request_channel_byname(&amp;chip-&gt;mb.client, <span class="string">&quot;arm-kick&quot;</span>);</span><br><span class="line">    <span class="keyword">if</span> (IS_ERR(chip-&gt;mb.chan)) &#123;</span><br><span class="line">        <span class="keyword">if</span> (PTR_ERR(chip-&gt;mb.chan) == -EPROBE_DEFER)</span><br><span class="line">            <span class="keyword">goto</span> err_probe;</span><br><span class="line">        dev_warn(dev, <span class="string">&quot;cannot get arm-kick mbox\n&quot;</span>);</span><br><span class="line">        chip-&gt;mb.chan = <span class="literal">NULL</span>;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 步骤3: 创建接收处理机制 */</span></span><br><span class="line">    chip-&gt;mb.rx_daemon = kthread_run(xxx_rproc_mb_vq_rx_thread, &amp;chip-&gt;mb,</span><br><span class="line">                                     <span class="string">&quot;mb_vq_rx_thread&quot;</span>);</span><br><span class="line">    sched_set_fifo_low(chip-&gt;mb.rx_daemon);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">err_probe:</span><br><span class="line">    mbox_free_channel(chip-&gt;mb.chan);</span><br><span class="line">    <span class="keyword">return</span> -EPROBE_DEFER;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>在下一小节讲解 接收数据 时就会知道，当 Mailbox 控制器发出 RX 中断，对应的中断处理程序必须调用 Mailbox 框架提供的 mbox_chan_received_data() ，其内部实现是调用 client 的回调函数 rx_callback() 。而且需要注意：不能在中断上下文停留太久，数据处理应当放在进程上下文进行。所以 client 的回调函数 rx_callback() ，其内部实现是把数据存储，工作线程 mb_vq_rx_thread 来处理该数据。</p>
+<p>接下来了解 mbox_request_channel_byname() 的执行流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">→ mbox_request_channel_byname (drivers/mailbox/mailbox.c)</span><br><span class="line">  │   遍历 DT &quot;mbox-names&quot; 属性，找到 &quot;arm-kick&quot; 对应的 index</span><br><span class="line">  │</span><br><span class="line">  └─→ mbox_request_channel(cl, index) (drivers/mailbox/mailbox.c)</span><br><span class="line">      ├── of_parse_phandle_with_args: 解析 DT &quot;mboxes&quot; 属性</span><br><span class="line">      ├── 遍历 mbox_cons 链表找到匹配的 mbox_controller</span><br><span class="line">      ├── mbox-&gt;of_xlate(mbox, &amp;spec) → xxx_mailbox_xlate</span><br><span class="line">      │   返回 &amp;mbox-&gt;chans[sp-&gt;args[0]]</span><br><span class="line">      ├── 设置 chan-&gt;cl = cl, 初始化 chan 字段</span><br><span class="line">      └── chan-&gt;mbox-&gt;ops-&gt;startup(chan)</span><br></pre></td></tr></table></figure>
+<p>注意回调函数 startup() ，它由 Mailbox 驱动提供，负责以下内容：</p>
+<ol>
+<li>刷新通道，把通道内的数据清除；</li>
+<li>把该通道对应的 IRQ Pending 清除；</li>
+<li>使能该通道的 RX 中断；</li>
+<li>如果支持，使能该通道的 TX-ACK 中断。</li>
+</ol>
+<p>以上就是通道请求的整体流程。</p>
+<hr>
+<p>这里需要提及一个细节，如果 client 的字段 knows_txdone 为 True ，而且指定的 Channel 的 txdone 方式为 TXDONE_BY_POLL ，则把 Channel 的 txdone 方式更新为 TXDONE_BY_ACK 。当 Client 往 Channel 写入数据之后，需要等待远端组件的回应信息，如等待 RX 中断。当接收到信息后，由 client 主动触发 txdone ，即主动调用 mbox_client_txdone() 。</p>
+<h3 id="发送数据"><a href="#发送数据" class="headerlink" title="发送数据"></a>发送数据</h3><p>现在了解怎么发送数据，Client 需要调用 Mailbox 框架提供的 API 接口 mbox_send_message() 来发送数据。该函数所需的参数为通道描述符和存储数据的地址指针。<br>值得注意的是该函数并没有参数去指定信息长度，这需要 Provider 和 Customer 双方隐式约定。但一般来说，该数据的大小一般为 4 个字节。</p>
+<p>Mailbox 会调用驱动提供的回调函数 send_data() ，把数据写入 MSGBOX_RiscV 的 Channel0 ，即被 Client 命名为 “arm-kick” 的 Channel0 。</p>
+<p>以下是 mbox_send_message() 的执行流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><span class="line">→ mbox_send_message(chip-&gt;mb.chan, msg)</span><br><span class="line">  │</span><br><span class="line">  ├── add_to_rbuf(chan, mssg)       ← 将消息加入环形缓冲区</span><br><span class="line">  │</span><br><span class="line">  └── msg_submit(chan)</span><br><span class="line">      │  从环形缓冲区取出消息</span><br><span class="line">      ├──chan-&gt;cl-&gt;tx_prepare(client, data)  ← 由 Mailbox 驱动提供</span><br><span class="line">      |  可选回调，让 Client 检查消息</span><br><span class="line">      └─→ chan-&gt;mbox-&gt;ops-&gt;send_data(chan, data)</span><br><span class="line">          = xxx_mailbox_send_data   ← 由 Mailbox 驱动提供</span><br><span class="line">          │</span><br><span class="line">          ├── 根据 chan 找到通道的索引或偏移量</span><br><span class="line">          ├── 检查 Channel FIFO 是否有空间</span><br><span class="line">          └── 把 data 写入 FIFO </span><br><span class="line">              ↓</span><br><span class="line">      [消息成功写入 FIFO]</span><br><span class="line">              ↓</span><br><span class="line">      [TX 完成通知]  ← 由驱动决定 TXDONE_BY_IRQ 或 TXDONE_BY_POLL</span><br><span class="line">      ├── [IRQ 模式] 远程核读走消息 → 写 IRQ 触发</span><br><span class="line">      │   → xxx_mailbox_handler → xxx_mailbox_write_handler</span><br><span class="line">      │       → mbox_chan_txdone(chan, 0) → tx_tick</span><br><span class="line">      │</span><br><span class="line">      └── [Poll 模式] hrtimer 周期检查</span><br><span class="line">          → txdone_hrtimer → chan-&gt;mbox-&gt;ops-&gt;last_tx_done(chan)</span><br><span class="line">              = xxx_mailbox_last_tx_done</span><br><span class="line">              ↓ (FIFO 未满)</span><br><span class="line">          → tx_tick(chan, 0)</span><br><span class="line">              ├── chan-&gt;active_req = NULL</span><br><span class="line">              ├── msg_submit(chan)          ← 提交下一个消息</span><br><span class="line">              └── chan-&gt;cl-&gt;tx_done(cl, mssg, r)</span><br><span class="line">                  = xxx_rproc_mb_tx_done</span><br><span class="line">                  └── devm_kfree(msg)       ← 释放消息内存</span><br></pre></td></tr></table></figure>
+<p>注意，这里为了完整性并没有提及 client 的属性 tx_block 。如果 tx_block 为 True ，则会进行睡眠阻塞，直到 ISR 或内核线程调用 tx_tick() 来唤醒它。<br>根据此，我们再来一个时序图（ Mailbox 仅支持 TXDONE_BY_POLL，而且 Client 要求 tx_block&#x3D;True ）：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/linux-mailbox-send-data-sequence.drawio.png"></div>
+
+<h3 id="接收数据"><a href="#接收数据" class="headerlink" title="接收数据"></a>接收数据</h3><p>接下来是了解怎么接收数据。当远端 CPU 写信息到 MSGBOX_ARM 的 Channel0 ，即被 Client 命名为 “arm-kick” 的 Channel0 ，这时 MSGBOX_ARM 会触发 RX 中断到 ARM 核。当 ARM 核响应该中断，调用 Mailbox 驱动注册的 ISR ，执行以下流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">硬件中断 → xxx_mailbox_handler (ISR)</span><br><span class="line">│</span><br><span class="line">└─→ xxx_mailbox_read_handler</span><br><span class="line">    │  循环读取 FIFO 中的消息</span><br><span class="line">    │</span><br><span class="line">    └─→ mbox_chan_received_data(chan, &amp;msg)</span><br><span class="line">        │</span><br><span class="line">        └─→ chan-&gt;cl-&gt;rx_callback(cl, mssg)</span><br><span class="line">            = xxx_rproc_mb_rx_callback</span><br><span class="line">            ├── 暂存 mssg ，即 vq_id = *(u32 *)mssg</span><br><span class="line">            └── wake_up_process(chip-&gt;mb.rx_daemon)</span><br><span class="line">                      ↓</span><br><span class="line">           [唤醒线程mb_vq_rx_thread]</span><br><span class="line">                      ↓</span><br><span class="line">                → xxx_rproc_mb_vq_rx_thread</span><br><span class="line">                  └─→ rproc_vq_interrupt(rproc, vq_id)</span><br></pre></td></tr></table></figure>
+<p>对应的时序图：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-Mailbox框架分析与实践/linux-mailbox-receive-data-sequence.drawio.png"></div>
+
+<h3 id="通道释放"><a href="#通道释放" class="headerlink" title="通道释放"></a>通道释放</h3><p>但 Client 被注销时，释放 Channel ，需要调用 mbox_free_channel() 释放，见以下函数：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">xxx_rproc_free_mbox</span><span class="params">(<span class="keyword">struct</span> rproc *rproc)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">xxx_rproc</span> *<span class="title">chip</span> =</span> rproc-&gt;priv;</span><br><span class="line"></span><br><span class="line">	kthread_stop(chip-&gt;mb.rx_daemon);</span><br><span class="line"></span><br><span class="line">	mbox_free_channel(chip-&gt;mb.chan);</span><br><span class="line">	chip-&gt;mb.chan = <span class="literal">NULL</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>以下是 mbox_free_channel() 的调用流程：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">mbox_free_channel(chan)</span><br><span class="line">├─ chan-&gt;mbox-&gt;ops-&gt;shutdown(chan)   [回调，如 xxx_mailbox_shutdown]</span><br><span class="line">├─ spin_lock_irqsave(&amp;chan-&gt;lock)</span><br><span class="line">├─ chan-&gt;cl = NULL; chan-&gt;active_req = NULL</span><br><span class="line">├─ [if TXDONE_BY_ACK] txdone_method = TXDONE_BY_POLL</span><br><span class="line">├─ module_put(mbox-&gt;dev-&gt;driver-&gt;owner)   [递减模块引用计数]</span><br><span class="line">└─ spin_unlock_irqrestore(&amp;chan-&gt;lock)</span><br></pre></td></tr></table></figure>
+<p>mbox_free_channel() 的主要作用是调用 Mailbox 驱动提供的回调函数 shutdown() ，该函数的流程大致是：</p>
+<ol>
+<li>根据 chan 找到通道的索引或偏移量，并定位对应的寄存器</li>
+<li>关闭中断</li>
+<li>清除 IRQ Pending</li>
+<li>尝试把通道内的数据清除</li>
+</ol>
+<h1 id="MailBox框架的调试与观测"><a href="#MailBox框架的调试与观测" class="headerlink" title="MailBox框架的调试与观测"></a>MailBox框架的调试与观测</h1><p>Mailbox 框架没有提供相关的可观测点，但提供了必要的 debug 信息打印，添加编译参数 <code>-DDEBUG</code> ，或在终端输入以下命令使能 DEBUG ：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">echo &quot;file mailbox.c +p&quot; &gt; /sys/kernel/debug/dynamic_debug/control</span><br></pre></td></tr></table></figure>
+
+<h1 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h1><p>对 Mailbox 框架的深度解析就到这里。该文档主要讲述 Mailbox 硬件概念和使用场景、Mailbox 框架的结构体、API、和内部流程。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/mailbox/" rel="tag"># mailbox</a>
+              <a href="/tags/remoteproc/" rel="tag"># remoteproc</a>
+              <a href="/tags/AMP/" rel="tag"># AMP</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/05/18/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E6%A6%82%E8%BF%B0/" rel="prev" title="Linux - 内存管理子系统汇总">
+                  <i class="fa fa-angle-left"></i> Linux - 内存管理子系统汇总
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/06/27/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" rel="next" title="深入解析 Linux Remoteproc 框架：AMP 架构下的远程核管理">
+                  深入解析 Linux Remoteproc 框架：AMP 架构下的远程核管理 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

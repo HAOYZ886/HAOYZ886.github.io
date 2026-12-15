@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="本文档基于 Linux-7.2 。 前言本文的知识基础为：Linux-Remoteproc框架分析与实践Linux-Mailbox框架分析与实践 知道在 AMP 架构下，Linux 如何管理远程核后，下一步是了解 Linux 和远程核之间的通信机制，该通信机制名为 Remoteproc Message ，简称为 RPMSG 。">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="深入解析 Linux RPMSG 框架：AMP 架构下的核间通信">
+<meta property="og:url" content="http://example.com/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="本文档基于 Linux-7.2 。 前言本文的知识基础为：Linux-Remoteproc框架分析与实践Linux-Mailbox框架分析与实践 知道在 AMP 架构下，Linux 如何管理远程核后，下一步是了解 Linux 和远程核之间的通信机制，该通信机制名为 Remoteproc Message ，简称为 RPMSG 。">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-class-layering.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/rpmsg-structure.drawio.png">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-seq-msg-journey.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-vdev-start-1.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-vdev-start-2.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-class-rvdev.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-seq-notifyid.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-state-status.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-seq-doorbell.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-bus-class.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-class-ops.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-seq-ept-locks.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-send-api.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-bufpool.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-seq-send-steps.svg">
+<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-flow-ns.svg">
+<meta property="article:published_time" content="2026-09-14T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-09-14T16:00:00.000Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="AMP">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="mailbox">
+<meta property="article:tag" content="remoteproc">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/linux-rpmsg-class-layering.svg">
+
+
+<link rel="canonical" href="http://example.com/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/","path":"2026/09/15/原理及实现/Kernel/Linux-RPMsg框架分析与实践/","title":"深入解析 Linux RPMSG 框架：AMP 架构下的核间通信"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>深入解析 Linux RPMSG 框架：AMP 架构下的核间通信 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%A6%82%E5%BF%B5"><span class="nav-number">2.</span> <span class="nav-text">概念</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BB%8E-RPMSG-%E7%9A%84%E5%BA%95%E5%B1%82%E5%AE%9E%E7%8E%B0%E8%AF%B4%E8%B5%B7"><span class="nav-number">2.1.</span> <span class="nav-text">从 RPMSG 的底层实现说起</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#RPMSG-%E7%9A%84%E4%B8%80%E5%A4%A7%E8%BF%B7%E9%9B%BE%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89%E7%94%A8-VIRTIO-%E4%BD%9C%E4%B8%BA%E4%B8%AD%E9%97%B4%E5%B1%82"><span class="nav-number">2.2.</span> <span class="nav-text">RPMSG 的一大迷雾：为什么选用 VIRTIO 作为中间层</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#RPMSG%E7%9A%84%E5%AE%9A%E4%B9%89"><span class="nav-number">2.3.</span> <span class="nav-text">RPMSG的定义</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%8A%82%E7%82%B9%E6%A0%87%E5%87%86"><span class="nav-number">2.3.1.</span> <span class="nav-text">节点标准</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B4%E4%B8%AArpmsg%E7%9A%84%E4%B8%89%E8%A1%8C%E8%BD%AC%E5%8F%91"><span class="nav-number">2.3.2.</span> <span class="nav-text">整个rpmsg的三行转发</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#rpmsg%E4%B8%8Evirtio%EF%BC%8C%E4%B8%8Eremoteproc%E4%B9%8B%E9%97%B4%E7%9A%84%E8%81%94%E7%B3%BB"><span class="nav-number">2.4.</span> <span class="nav-text">rpmsg与virtio，与remoteproc之间的联系</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#RSC-VDEV-%E2%80%9Drproc-virtio%E2%80%9D%E5%B9%B3%E5%8F%B0%E8%AE%BE%E5%A4%87"><span class="nav-number">2.4.1.</span> <span class="nav-text">RSC_VDEV-&gt;”rproc-virtio”平台设备</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B0%8F%E7%BB%93"><span class="nav-number">2.5.</span> <span class="nav-text">小结</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#RPMSG%E6%A1%86%E6%9E%B6%E7%BB%93%E6%9E%84"><span class="nav-number">2.5.1.</span> <span class="nav-text">RPMSG框架结构</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E6%9D%A1%E6%B6%88%E6%81%AF%E7%9A%84%E5%BE%80%E8%BF%94"><span class="nav-number">2.6.</span> <span class="nav-text">一条消息的往返</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#virtio-%E6%A1%A5-%E8%AE%A9%E8%BF%9C%E7%A8%8B%E6%A0%B8%E6%88%90%E4%B8%BA%E4%B8%80%E5%8F%B0-virtio-%E8%AE%BE%E5%A4%87"><span class="nav-number">3.</span> <span class="nav-text">virtio 桥 - 让远程核成为一台 virtio 设备</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E5%8F%B0-virtio-%E8%AE%BE%E5%A4%87%E9%9C%80%E8%A6%81%E4%BB%80%E4%B9%88"><span class="nav-number">3.1.</span> <span class="nav-text">一台 virtio 设备需要什么</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#virtio-%E9%A9%B1%E5%8A%A8%E5%90%91-transport-%E7%B4%A2%E8%A6%81%E7%9A%84%E5%85%AD%E6%A0%B7%E4%B8%9C%E8%A5%BF"><span class="nav-number">3.1.1.</span> <span class="nav-text">virtio 驱动向 transport 索要的六样东西</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AF%B9%E6%AF%94%E9%94%9A%E7%82%B9%EF%BC%9APCI-transport-%E7%94%A8%E5%AF%84%E5%AD%98%E5%99%A8%EF%BC%8Crproc-%E6%A1%A5%E7%94%A8%E7%BB%93%E6%9E%84%E4%BD%93%E5%AD%97%E6%AE%B5"><span class="nav-number">3.1.2.</span> <span class="nav-text">对比锚点：PCI transport 用寄存器，rproc 桥用结构体字段</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%A4%E6%AE%B5%E5%BC%8F%E5%AE%9E%E4%BE%8B%E5%8C%96%EF%BC%9A%E5%85%88%E6%9C%89%E8%BA%AF%E5%A3%B3%EF%BC%8C%E5%90%8E%E6%9C%89%E8%AE%BE%E5%A4%87"><span class="nav-number">3.2.</span> <span class="nav-text">两段式实例化：先有躯壳，后有设备</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC%E4%B8%80%E6%AE%B5%EF%BC%9A%E8%B5%84%E6%BA%90%E8%A1%A8%E8%A7%A3%E9%87%8A%E6%9C%9F%EF%BC%8C%E5%8F%AA%E9%80%A0-platform-device"><span class="nav-number">3.2.1.</span> <span class="nav-text">第一段：资源表解释期，只造 platform_device</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC%E4%BA%8C%E6%AE%B5%EF%BC%9Asubdev-%E5%90%AF%E5%8A%A8%E6%9C%9F%EF%BC%8C%E9%95%BF%E5%87%BA%E7%9C%9F%E6%AD%A3%E7%9A%84-virtio-device"><span class="nav-number">3.2.2.</span> <span class="nav-text">第二段：subdev 启动期，长出真正的 virtio_device</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E5%88%86%E4%B8%A4%E6%AD%A5%E5%88%9B%E5%BB%BA-VirtIO-%E8%AE%BE%E5%A4%87%EF%BC%9A%E4%B8%80%E4%B8%AA-kobject-%E6%95%99%E8%AE%AD"><span class="nav-number">3.2.3.</span> <span class="nav-text">为什么分两步创建 VirtIO 设备：一个 kobject 教训</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#rproc-vdev%EF%BC%9A%E4%B8%89%E9%87%8D%E8%BA%AB%E4%BB%BD%E4%B8%8E%E4%B8%89%E4%B8%AA%E7%BC%96%E5%8F%B7"><span class="nav-number">3.3.</span> <span class="nav-text">rproc_vdev：三重身份与三个编号</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%89%E9%87%8D%E8%BA%AB%E4%BB%BD%EF%BC%8C%E8%B0%81%E5%85%88%E8%B0%81%E5%90%8E"><span class="nav-number">3.3.1.</span> <span class="nav-text">三重身份，谁先谁后</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%89%E4%B8%AA%E7%BC%96%E5%8F%B7%EF%BC%9Aid%E3%80%81index%E3%80%81rsc-offset"><span class="nav-number">3.3.2.</span> <span class="nav-text">三个编号：id、index、rsc_offset</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#vring-%E8%90%BD%E5%9C%A8%E5%93%AA%E5%9D%97%E5%86%85%E5%AD%98"><span class="nav-number">3.4.</span> <span class="nav-text">vring 落在哪块内存</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#vring-%E5%B0%B1%E6%98%AF%E4%B8%80%E6%9D%A1%E6%8C%89%E5%90%8D%E6%9F%A5%E6%89%BE%E7%9A%84-carveout"><span class="nav-number">3.4.1.</span> <span class="nav-text">vring 就是一条按名查找的 carveout</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%B1%87%E5%90%88%E7%82%B9%EF%BC%9Arp-find-vq-%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%86%85%E5%AD%98%E5%B0%B1-ENOMEM"><span class="nav-number">3.4.2.</span> <span class="nav-text">汇合点：rp_find_vq()，没有内存就 -ENOMEM</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9C%B0%E5%9D%80%E4%B8%8E-notifyid-%E7%9A%84%E5%8D%8F%E5%95%86%EF%BC%9A%E4%B8%89%E6%AC%A1%E5%86%99%E5%9B%9E%E3%80%81%E4%B8%80%E6%AC%A1%E8%AA%8A%E6%8A%84"><span class="nav-number">3.5.</span> <span class="nav-text">地址与 notifyid 的协商：三次写回、一次誊抄</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%89%E5%B1%82%E2%80%9D%E5%8D%8F%E5%95%86%E2%80%9D"><span class="nav-number">3.5.1.</span> <span class="nav-text">三层”协商”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%BF%9C%E7%AB%AF%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E3%80%81%E9%80%9A%E8%BF%87%E5%93%AA%E6%9D%A1%E8%B7%AF%E5%BE%84%E8%AF%BB%E5%88%B0-notifyid"><span class="nav-number">3.5.2.</span> <span class="nav-text">远端什么时候、通过哪条路径读到 notifyid</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9B%9E%E6%94%B6%E4%BE%A7%E7%9A%84%E5%AF%B9%E7%A7%B0%E8%AE%BE%E8%AE%A1"><span class="nav-number">3.5.3.</span> <span class="nav-text">回收侧的对称设计</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#config-space%E3%80%81status%E3%80%81features%EF%BC%9A%E6%8A%8A%E5%AF%84%E5%AD%98%E5%99%A8%E6%8D%A2%E6%88%90%E5%AD%97%E6%AE%B5"><span class="nav-number">3.6.</span> <span class="nav-text">config space、status、features：把寄存器换成字段</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%80%E5%BC%A0-ops-%E8%A1%A8%EF%BC%8C%E4%B9%9D%E4%B8%AA%E5%AE%9E%E7%8E%B0"><span class="nav-number">3.6.1.</span> <span class="nav-text">一张 ops 表，九个实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#status-%E5%AD%97%E8%8A%82%EF%BC%9A%E4%B8%80%E5%8F%B0%E6%B2%A1%E6%9C%89%E5%AF%84%E5%AD%98%E5%99%A8%E7%9A%84%E8%AE%BE%E5%A4%87%E6%80%8E%E4%B9%88%E2%80%9D%E6%B1%87%E6%8A%A5%E8%BF%9B%E5%BA%A6%E2%80%9D"><span class="nav-number">3.6.2.</span> <span class="nav-text">status 字节：一台没有寄存器的设备怎么”汇报进度”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%80%9A%E7%9F%A5%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%80%E5%8C%96%E6%88%90%E4%B8%80%E6%AC%A1%E9%97%A8%E9%93%83%E4%B8%AD%E6%96%AD"><span class="nav-number">3.7.</span> <span class="nav-text">通知为什么退化成一次门铃中断</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%AD%A3%E5%90%91%EF%BC%9A%E4%BB%8E-virtqueue-kick-%E5%88%B0%E4%B8%80%E6%9D%A1-mailbox-%E6%B6%88%E6%81%AF"><span class="nav-number">3.7.1.</span> <span class="nav-text">正向：从 virtqueue_kick() 到一条 mailbox 消息</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ops-kick-%E7%9A%84%E7%BC%96%E5%8F%B7%E6%80%8E%E4%B9%88%E5%8F%98%E6%88%90%E7%A1%AC%E4%BB%B6%E5%8A%A8%E4%BD%9C"><span class="nav-number">3.7.2.</span> <span class="nav-text">ops-&gt;kick 的编号怎么变成硬件动作</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#weak-barriers-false%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E9%97%A8%E9%93%83%E4%B8%8D%E8%83%BD%E6%8F%92%E9%98%9F"><span class="nav-number">3.7.3.</span> <span class="nav-text">weak_barriers &#x3D; false：为什么门铃不能插队</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8F%8D%E5%90%91%EF%BC%9A%E4%B8%80%E6%AC%A1%E9%97%A8%E9%93%83%E4%B8%AD%E6%96%AD%E7%9A%84%E8%A7%A3%E5%89%96"><span class="nav-number">3.7.4.</span> <span class="nav-text">反向：一次门铃中断的解剖</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#rpmsg-%E6%80%BB%E7%BA%BF%E2%80%94%E2%80%94%E4%BF%A1%E9%81%93%E3%80%81%E7%AB%AF%E7%82%B9%E4%B8%8E%E4%B8%80%E6%9D%A1%E6%B6%88%E6%81%AF%E7%9A%84%E6%97%85%E7%A8%8B"><span class="nav-number">4.</span> <span class="nav-text">rpmsg 总线——信道、端点与一条消息的旅程</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%88%E7%AB%8B%E9%AA%A8%E6%9E%B6%EF%BC%9A%E4%B8%80%E6%9D%A1%E6%80%BB%E7%BA%BF%E3%80%81%E4%B8%A4%E4%B8%AA%E2%80%9D%E9%9D%A2%E2%80%9D%E3%80%81%E4%B8%A4%E5%BC%A0%E6%8C%87%E9%92%88%E8%A1%A8"><span class="nav-number">4.1.</span> <span class="nav-text">先立骨架：一条总线、两个”面”、两张指针表</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88-rpmsg-%E6%9C%89%E2%80%9D%E4%B8%A4%E4%B8%AA%E9%9D%A2%E2%80%9D"><span class="nav-number">4.1.1.</span> <span class="nav-text">为什么 rpmsg 有”两个面”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%A4%E5%BC%A0-ops-%E8%A1%A8%EF%BC%9A%E4%BC%A0%E8%BE%93%E5%B7%AE%E5%BC%82%E8%A2%AB%E5%8E%8B%E5%88%B0%E5%93%AA%E4%B8%80%E5%B1%82"><span class="nav-number">4.1.2.</span> <span class="nav-text">两张 ops 表：传输差异被压到哪一层</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%AF%BB%E5%9D%80%EF%BC%9A32-%E4%BD%8D%E5%9C%B0%E5%9D%80%E3%80%8132-%E5%AD%97%E8%8A%82%E5%90%8D%E5%AD%97%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%B8%80%E4%B8%AA-0xFFFFFFFF"><span class="nav-number">4.2.</span> <span class="nav-text">寻址：32 位地址、32 字节名字，以及一个 0xFFFFFFFF</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%89%E5%85%83%E7%BB%84%E4%B8%8E%E8%AE%BE%E5%A4%87%E5%90%8D"><span class="nav-number">4.2.1.</span> <span class="nav-text">三元组与设备名</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8C%B9%E9%85%8D%E7%9A%84%E4%B8%89%E7%BA%A7fallback%EF%BC%9Aid-table-%E2%86%92-driver-override-%E2%86%92-%E8%AE%BE%E5%A4%87%E6%A0%91"><span class="nav-number">4.2.2.</span> <span class="nav-text">匹配的三级fallback：id_table → driver_override → 设备树</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-3-%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E7%9A%84%E4%B8%89%E6%AE%B5%E5%88%92%E5%88%86"><span class="nav-number">4.2.3.</span> <span class="nav-text">5.2.3 地址空间的三段划分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#server-%E4%BF%A1%E9%81%93%EF%BC%9Aannounce-%E8%BF%99%E4%B8%80%E4%BD%8D"><span class="nav-number">4.2.4.</span> <span class="nav-text">server 信道：announce 这一位</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%AB%AF%E7%82%B9%EF%BC%9A%E6%8A%8A%E2%80%9D%E5%9C%B0%E5%9D%80%E2%86%92%E5%9B%9E%E8%B0%83%E2%80%9D%E7%BB%91%E5%9C%A8%E4%B8%80%E8%B5%B7%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%B8%A4%E6%8A%8A%E9%94%81"><span class="nav-number">4.3.</span> <span class="nav-text">端点：把”地址→回调”绑在一起，以及两把锁</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%80%BB%E7%BA%BF%E6%9B%BF%E9%A9%B1%E5%8A%A8%E5%BC%80%E7%AB%AF%E7%82%B9"><span class="nav-number">4.3.1.</span> <span class="nav-text">总线替驱动开端点</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9C%B0%E5%9D%80%E5%88%86%E9%85%8D%EF%BC%9Aidr-%E7%9A%84%E5%8C%BA%E9%97%B4%E8%AF%AD%E4%B9%89"><span class="nav-number">4.3.2.</span> <span class="nav-text">地址分配：idr 的区间语义</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%A4%E6%8A%8A%E9%94%81%EF%BC%9A2012-%E5%B9%B4%E7%9A%84%E4%B8%A4%E4%B8%AA-stable-%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.3.3.</span> <span class="nav-text">两把锁：2012 年的两个 stable 修复</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E6%9D%A1-rpmsg-send-%E7%9A%84%E5%AE%8C%E6%95%B4%E6%97%85%E7%A8%8B"><span class="nav-number">4.4.</span> <span class="nav-text">一条 rpmsg_send() 的完整旅程</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9B%9B%E8%B7%AF%E5%BD%92%E4%B8%80"><span class="nav-number">4.4.1.</span> <span class="nav-text">四路归一</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BC%93%E5%86%B2%E6%B1%A0%EF%BC%9A512-%E5%9D%97-512-%E5%AD%97%E8%8A%82%E6%98%AF%E6%80%8E%E4%B9%88%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84"><span class="nav-number">4.4.2.</span> <span class="nav-text">缓冲池：512 块 512 字节是怎么算出来的</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%A4%E7%BA%A7%E5%88%86%E9%85%8D%E5%99%A8%EF%BC%9A%E2%80%9Dsuper-simple-buffer-allocator%E2%80%9D"><span class="nav-number">4.4.3.</span> <span class="nav-text">两级分配器：”super simple buffer allocator”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8D%81%E4%B8%80%E6%AD%A5%EF%BC%9A%E4%BB%8E-rpmsg-send-%E5%88%B0%E9%97%A8%E9%93%83"><span class="nav-number">4.4.4.</span> <span class="nav-text">十一步：从 rpmsg_send() 到门铃</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#15-%E7%A7%92%EF%BC%9A%E4%B8%80%E4%B8%AA%E8%A2%AB%E6%B3%A8%E9%87%8A%E2%80%9D%E8%87%AA%E9%A6%96%E2%80%9D%E7%9A%84%E9%AD%94%E6%B3%95%E6%95%B0"><span class="nav-number">4.4.5.</span> <span class="nav-text">15 秒：一个被注释”自首”的魔法数</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#rpmsg-hdr%EF%BC%9A16-%E5%AD%97%E8%8A%82%E6%8A%A5%E6%96%87%E4%B8%8E%E2%80%9D%E6%AF%8F%E8%AE%BE%E5%A4%87%E2%80%9D%E5%AD%97%E8%8A%82%E5%BA%8F"><span class="nav-number">4.5.</span> <span class="nav-text">rpmsg_hdr：16 字节报文与”每设备”字节序</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%B8%83%E5%B1%80%EF%BC%9A16-%E5%AD%97%E8%8A%82%E3%80%81-packed%E3%80%81%E9%9B%B6%E5%A1%AB%E5%85%85"><span class="nav-number">4.5.1.</span> <span class="nav-text">布局：16 字节、__packed、零填充</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88-rpmsg-hdr-%E4%B8%8D%E5%9C%A8-include-linux-rpmsg-h"><span class="nav-number">4.5.2.</span> <span class="nav-text">为什么 rpmsg_hdr 不在 include&#x2F;linux&#x2F;rpmsg.h</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AD%97%E8%8A%82%E5%BA%8F%EF%BC%9A-bitwise-%E7%B1%BB%E5%9E%8B%E4%B8%8E%E2%80%9D%E6%AF%8F%E8%AE%BE%E5%A4%87%E2%80%9D%E7%9A%84%E9%80%89%E6%8B%A9"><span class="nav-number">4.5.3.</span> <span class="nav-text">字节序：__bitwise 类型与”每设备”的选择</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%8E%A5%E6%94%B6%EF%BC%9A%E4%B8%80%E6%AC%A1%E9%97%A8%E9%93%83%EF%BC%8C%E6%8E%92%E6%B0%B4%E6%95%B4%E6%9D%A1-vring"><span class="nav-number">4.6.</span> <span class="nav-text">接收：一次门铃，排水整条 vring</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%90%8D%E5%AD%97%E6%9C%8D%E5%8A%A1%EF%BC%9A%E6%8A%8A%E4%B8%80%E6%9D%A1%E6%8A%A5%E6%96%87%E7%89%A9%E5%8C%96%E6%88%90%E4%B8%80%E4%B8%AA-device"><span class="nav-number">4.7.</span> <span class="nav-text">名字服务：把一条报文物化成一个 device</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#40-%E5%AD%97%E8%8A%82%E7%9A%84%E6%8A%A5%E6%96%87%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%AE%8C%E6%95%B4%E7%9A%84%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B%E4%BA%8B%E4%BB%B6"><span class="nav-number">4.7.1.</span> <span class="nav-text">40 字节的报文，一个完整的设备模型事件</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#NS-%E8%87%AA%E5%B7%B1%E4%B9%9F%E6%98%AF%E6%80%BB%E7%BA%BF%E4%B8%8A%E7%9A%84%E4%B8%80%E4%B8%AA%E8%AE%BE%E5%A4%87"><span class="nav-number">4.7.2.</span> <span class="nav-text">NS 自己也是总线上的一个设备</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%94%A8%E6%88%B7%E6%80%81%E7%9A%84%E4%B8%89%E6%9D%A1%E5%87%BA%E5%8F%A3"><span class="nav-number">4.8.</span> <span class="nav-text">用户态的三条出口</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#dev-rpmsg-ctrlN-%E4%B8%8E-dev-rpmsgN%EF%BC%9A%E6%8E%A7%E5%88%B6%E9%9D%A2%E4%B8%8E%E6%95%B0%E6%8D%AE%E9%9D%A2"><span class="nav-number">4.8.1.</span> <span class="nav-text">&#x2F;dev&#x2F;rpmsg_ctrlN 与 &#x2F;dev&#x2F;rpmsgN：控制面与数据面</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E6%94%B6%E6%9D%9F%EF%BC%9Arpmsg-%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-number">5.</span> <span class="nav-text">收束：rpmsg 到底是什么</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="深入解析 Linux RPMSG 框架：AMP 架构下的核间通信 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          深入解析 Linux RPMSG 框架：AMP 架构下的核间通信
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-09-15 00:00:00" itemprop="dateCreated datePublished" datetime="2026-09-15T00:00:00+08:00">2026-09-15</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>19k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>1:11</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>本文档基于 Linux-7.2 。</p>
+<h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文的知识基础为：<br><a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a><br><a href="Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Mailbox框架分析与实践</a></p>
+<p>知道在 AMP 架构下，Linux 如何管理远程核后，下一步是了解 Linux 和远程核之间的通信机制，该通信机制名为 Remoteproc Message ，简称为 RPMSG 。</p>
+<span id="more"></span>
+
+<h1 id="概念"><a href="#概念" class="headerlink" title="概念"></a>概念</h1><h2 id="从-RPMSG-的底层实现说起"><a href="#从-RPMSG-的底层实现说起" class="headerlink" title="从 RPMSG 的底层实现说起"></a>从 RPMSG 的底层实现说起</h2><p>在 AMP 架构中，就目前的主流来说（截至发文日期），所有的 CPU 簇（运行不同的操作系统实例）共用同一个物理地址空间和设备资源。想让不同的操作系统实例之间进行通信，则必须在已映射物理内存的物理地址空间中，划分一块内存空间作为共享内存，作为传递信息的介质。<br>另外，还需要让接收方知道发送方发送了数据。一般来说，这个机制与核间中断类似，一方发送数据，同时发送中断信号，另一方接收中断信号，再接收数据。但是，由于在 AMP 架构，允许不同的 CPU 架构运行不同的操作系统实例。就像全志 T 系列的某款 SoC ，其内部的 CPU 为：4个ARMv8-Cortex-A55 + 一个RiscV-E907 ，A55 运行 Linux ，E907 运行 FreeRTOS 。Linux 与 FreeRTOS 之间的中断信号，无法靠自己的中断控制器支持的核间中断，给对方发送中断信号，而且 ARM 的 GIC 和 Risc-V 的 PLIC 本身也不支持这个功能。这时需要外挂一个中转设备，让它代发送方发送外部中断信号给接收方。<br>以目前的架构能力来说，在 Linux 中，多数 Remoteproc 驱动使用 Linux 提供的 Mailbox 框架 + 他们自己实现的 Mailbox 驱动，以实现主核和远程核之间的核间中断。</p>
+<p>但是值得注意的是，由于各芯片原厂神通广大，可能不会使用 Mailbox 框架，而是使用他们自己的私有协议进行通信。所以在 Remoteproc 框架实现中，你也会发现它并不与 Mailbox 框架有直接的关系，仅给驱动提供 <code>struct rproc_ops -&gt;kick()</code> 和 <code>rproc_vq_interrupt()</code> 。Linux 发送数据时，经过 <code>-&gt;kick()</code> 发送信号；接收信号并调用 <code>rproc_vq_interrupt()</code> ，让 Linux 接收数据。Remoteproc 驱动需要支持这两个函数，至于是经过还是绕过 Mailbox 框架来支持核间通信，Remoteproc 框架并不关心。</p>
+<p>共享内存 + 核间中断 是 RPMSG 的底层实现，其中核间中断选择使用 Mailbox 作为底层实现，因为这是多数 Remoteproc 驱动的选择，方便举例说明。</p>
+<h2 id="RPMSG-的一大迷雾：为什么选用-VIRTIO-作为中间层"><a href="#RPMSG-的一大迷雾：为什么选用-VIRTIO-作为中间层" class="headerlink" title="RPMSG 的一大迷雾：为什么选用 VIRTIO 作为中间层"></a>RPMSG 的一大迷雾：为什么选用 VIRTIO 作为中间层</h2><p>RPMSG 的底层和应用之间有一个中间层，也是一个很大知识屏障，它就是 VIRTIO 。RPMSG 的作者使用 VIRTIO 的原因之一是它看上了 virtqueue split 机制。为了能理解它的用意，这里引出一个问题：<br>跨操作系统级别的共享内存该如何管理？<br>设一个共享内存的空间大小固定，一个操作系统有多个进程&#x2F;线程，想让多个线程都能使用这个共享内存，这里有两个方向去思考，分别是时间和空间。</p>
+<ul>
+<li>仅从时间的角度去思考，一个线程直接占用整个共享内存，而且需要持有一个锁，让本系统的线程和对端系统的线程无法访问它。</li>
+<li>仅从空间的角度去思考，共享内存被划分为等量大小一致的若干个空间，使用数据结构 FIFO 环形队列 + 生产者消费者模型来管理。</li>
+</ul>
+<p>从利用率和复用性来讲，后者的空间角度为最优解， VIRTIO 的 virtqueue split 完美契合这个机制。另外，发送数据的通知机制和接受数据的响应机制，也与 VIRTIO 很契合，分别对应 <code>virtqueue_notify()</code>（回调 <code>vq-&gt;notify()</code> -&gt; <code>rproc-&gt;ops-&gt;kick()</code>） <code>vring_interrupt()</code>（被 <code>rproc_vq_interrupt()</code> 调用）。</p>
+<p>当然，这样说好像还是不太够，这个也是有历史原因的：<br>RPMSG 2011 年从 OMAP AMP 项目出生时就绑定了 VIRTIO，那时 VIRTIO 只有 split 一种环（packed 是 VIRTIO 1.1 &#x2F; 2018 年推出）。所以“RPMSG &#x3D; VIRTIO + split”一半是当年的选型，一半是时间原因。但要注意 VIRTIO 并非 RPMSG 的唯一底座，GLink、SMD 证明 RPMSG 总线核心可以跑在完全私有的传输上。VIRTIO 版本的地位是唯一定义了开放线协议的参考传输，这也是它成为默认实现的原因。</p>
+<p>总得来说，AMP 场景的通信形状已经固定为：共享内存 + 环 + 中断。而 VIRTIO 恰好就是这个形状的标准化协议。</p>
+<p>在 <a href="Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Mailbox框架分析与实践</a> 已经部分说明了 VIRTIO 如何应用到 AMP 共享内存。想要整体的理解，查看以下文档，了解 VirtIO ：</p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzI2NzU4OTExOA==&mid=2247495544&idx=1&sn=e1334a14a505c9ed9c59ce8b994e81b7&chksm=ebda15a8152e6be10f2d1df4dba5c2b1c4190d9f3aeaf014c8ecd07ea02568edef00940b7ebe&scene=90&xtrack=1&sessionid=1759802229&subscene=93&clicktime=1759802240&enterid=1759802240&flutter_pos=5&biz_enter_id=4&ranksessionid=1759799056&jumppath=20020_1759799073940,1104_1759802227387,1001_1759802228297,1104_1759802229668&jumppathdepth=4&ascene=56&devicetype=iOS18.6.2&version=18004027&nettype=WIFI&abtest_cookie=AAACAA==&lang=zh_CN&countrycode=CN&fontScale=100&exportkey=n_ChQIAhIQrFM+nmmiGqr7DWrGjx4TqxLhAQIE97dBBAEAAAAAAAXTMtn4XAUAAAAOpnltbLcz9gKNyK89dVj0yo9Fbtito7PfuPHhXxMrWovORupj5a0PTCcOlPZvlSD1TMZsdiMT4RMYBgQHhoQqFemfM3ms2yzzMCvbQzvbhVc/QknmeYR0aNtxa2jN+ehf6AWBXtYwB3rhFT/aIixt8PJ4XeCVJcU6IpUxRhB79sbvy1WDz8kMmbXLWmob6H4QE12hX6YyOpy9VueT1d/PHqJ5xsWgo+1bDSlNng8L78S4om5oZoweQRJ3BxBrsyYCk+1tpMceSRFFlQ==&pass_ticket=vdypDtFt64/fBM3CjhsSKszkysNUSIJM30Lzyic1K8sSoo2TrBv4PmyjjmpYtKc9&wx_header=3">VirtIO 简介</a></li>
+</ul>
+<h2 id="RPMSG的定义"><a href="#RPMSG的定义" class="headerlink" title="RPMSG的定义"></a>RPMSG的定义</h2><h3 id="节点标准"><a href="#节点标准" class="headerlink" title="节点标准"></a>节点标准</h3><p>关于 RPMSG 的定义，我们要跳出 Linux 的界限，要从整个 AMP 架构的视角来学习 RPMSG 的标准。<br>RPMSG 的标准如下：</p>
+<ul>
+<li><strong>信道（channel）</strong>：<code>struct rpmsg_device</code>，它是一条与远程核之间的<strong>具名通信通道</strong>，由三元组 <code>(name, src, dst)</code> 标识。在 <code>Documentation/ABI/testing/sysfs-bus-rpmsg</code> 明确写道 <em>“Every rpmsg device is a communication channel with a remote processor”</em> ，所以 RPMSG 的设备在文档里常被直接叫 channel。</li>
+<li><strong>端点（endpoint）</strong>：<code>struct rpmsg_endpoint</code>，它把一个 <strong>32 位本地地址（src）</strong> 绑定到一个<strong>回调函数</strong>上，是分发的最小单位。</li>
+<li><strong>客户驱动（rpmsg driver）</strong>：<code>struct rpmsg_driver</code> ，按 <code>rpmsg_device_id.name</code> 匹配信道，probe 时自动得到一个端点。</li>
+</ul>
+<p>以下是在 Linux 对以上节点的定义：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 信道：一条具名、有双地址的通信通路</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device</span> <span class="title">dev</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device_id</span> <span class="title">id</span>;</span></span><br><span class="line">	u32 src;                 <span class="comment">/* 本地地址 */</span></span><br><span class="line">	u32 dst;                 <span class="comment">/* 远端地址 */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_endpoint</span> *<span class="title">ept</span>;</span></span><br><span class="line">	<span class="type">bool</span> announce;           <span class="comment">/* 是否向对端广播本信道的存在 */</span></span><br><span class="line">	<span class="type">bool</span> little_endian;      <span class="comment">/* 传输介质的字节序（后端各不相同） */</span></span><br><span class="line"></span><br><span class="line">	<span class="type">const</span> <span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device_ops</span> *<span class="title">ops</span>;</span>   <span class="comment">/* ★ 后端指针表 */</span></span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 端点：地址 ↔ 回调 的绑定</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_endpoint</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device</span> *<span class="title">rpdev</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">kref</span> <span class="title">refcount</span>;</span></span><br><span class="line">	<span class="type">rpmsg_rx_cb_t</span> cb;        <span class="comment">/* 收到消息时被调用 */</span></span><br><span class="line">	<span class="type">rpmsg_flowcontrol_cb_t</span> flow_cb;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">mutex</span> <span class="title">cb_lock</span>;</span></span><br><span class="line">	u32 addr;                <span class="comment">/* 本地 rpmsg 地址 */</span></span><br><span class="line">	<span class="type">void</span> *priv;</span><br><span class="line"></span><br><span class="line">	<span class="type">const</span> <span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_endpoint_ops</span> *<span class="title">ops</span>;</span></span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 客户驱动</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_driver</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device_driver</span> <span class="title">drv</span>;</span></span><br><span class="line">	<span class="type">const</span> <span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device_id</span> *<span class="title">id_table</span>;</span></span><br><span class="line">	<span class="type">int</span> (*probe)(<span class="keyword">struct</span> rpmsg_device *dev);</span><br><span class="line">	<span class="type">void</span> (*remove)(<span class="keyword">struct</span> rpmsg_device *dev);</span><br><span class="line">	<span class="type">int</span> (*callback)(<span class="keyword">struct</span> rpmsg_device *, <span class="type">void</span> *, <span class="type">int</span>, <span class="type">void</span> *, u32);</span><br><span class="line">	...</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>这些声明较为复杂，而 openamp 或 rpmsg-lite 相对简单，但永远遵循上述讲的标准。</p>
+<p>为什么要分<strong>信道</strong>和<strong>端点</strong>两层？通俗点来说，信道的职责是管理（创建&#x2F;销毁 channel 或 endpoint ），端点的职责是数据传输。它们的定位其实和进程&#x2F;线程有相似之处的。<br>另外还值得一提的是，远程核一般运行 RTOS 或裸机程序，它们一般只会有一条 信道 ，但有多个端点，这个尤其是使用 rpmsg-lite 的系统最为明显。可以理解为，一条物理链路上要跑<strong>多个服务</strong>：视频解码、音频、日志、远程控制可能共用同一个 DSP。<code>Documentation/staging/rpmsg.rst:59-62</code> 给出的答案是一个 32 位的地址空间加一张分发表：</p>
+<blockquote>
+<p>When a driver starts listening on a channel, its rx callback is bound with a<br>unique rpmsg local address (a 32-bit integer). This way when inbound messages<br>arrive, the rpmsg core dispatches them to the appropriate driver according to<br>their destination address.</p>
+</blockquote>
+<p>分发动作只有一行（<code>drivers/rpmsg/virtio_rpmsg_bus.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 消息头里的 dst 就是 idr 的 key</span></span><br><span class="line">	ept = idr_find(&amp;vrp-&gt;endpoints, __rpmsg32_to_cpu(little_endian, msg-&gt;dst));</span><br></pre></td></tr></table></figure>
+
+<p><code>include/linux/rpmsg.h</code> 里的 <code>struct rpmsg_endpoint</code> 的注释把这件事说到了底（原文节选）：</p>
+<blockquote>
+<p>In essence, an rpmsg endpoint represents a listener on the rpmsg bus, as<br>it binds an rpmsg address with an rx callback handler.</p>
+<p>Simple rpmsg drivers shouldn’t use this struct directly, because things just<br>work: every rpmsg driver provides an rx callback upon registering to the bus,<br>and that callback is then bound to its rpmsg address when the driver is probed.</p>
+</blockquote>
+<p>信道是”别人能不能找到我”，端点是”找到了叫谁”。简单驱动只需要后者。probe 时框架替它建好端点；只有需要在一条信道上开多个监听者的复杂驱动才显式调 <code>rpmsg_create_ept()</code>。</p>
+<h3 id="整个rpmsg的三行转发"><a href="#整个rpmsg的三行转发" class="headerlink" title="整个rpmsg的三行转发"></a>整个rpmsg的三行转发</h3><p>现在在 Linux 内核看 RPMSG 发送。<code>rpmsg_send()</code> 完整实现如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 客户驱动调用的 API，全部分体</span></span><br><span class="line"><span class="type">int</span> <span class="title function_">rpmsg_send</span><span class="params">(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">const</span> <span class="type">void</span> *data, <span class="type">int</span> len)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">if</span> (WARN_ON(!ept))</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line">	<span class="keyword">if</span> (!ept-&gt;ops-&gt;send)</span><br><span class="line">		<span class="keyword">return</span> -ENXIO;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> ept-&gt;ops-&gt;send(ept, data, len);</span><br><span class="line">&#125;</span><br><span class="line">EXPORT_SYMBOL(rpmsg_send);</span><br></pre></td></tr></table></figure>
+<p>三行有效代码，一次间接调用。这张被指向的表才是 rpmsg 真正的”协议”：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 端点级后端操作</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_endpoint_ops</span> &#123;</span></span><br><span class="line">	<span class="type">void</span> (*destroy_ept)(<span class="keyword">struct</span> rpmsg_endpoint *ept);</span><br><span class="line">	<span class="type">int</span> (*send)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">const</span> <span class="type">void</span> *data, <span class="type">int</span> len);</span><br><span class="line">	<span class="type">int</span> (*sendto)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">const</span> <span class="type">void</span> *data, <span class="type">int</span> len, u32 dst);</span><br><span class="line">	<span class="type">int</span> (*trysend)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">const</span> <span class="type">void</span> *data, <span class="type">int</span> len);</span><br><span class="line">	<span class="type">int</span> (*trysendto)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">const</span> <span class="type">void</span> *data, <span class="type">int</span> len, u32 dst);</span><br><span class="line">	<span class="type">__poll_t</span> (*poll)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="keyword">struct</span> file *filp,</span><br><span class="line">			     poll_table *wait);</span><br><span class="line">	<span class="type">int</span> (*set_flow_control)(<span class="keyword">struct</span> rpmsg_endpoint *ept, <span class="type">bool</span> pause, u32 dst);</span><br><span class="line">	<span class="type">ssize_t</span> (*get_mtu)(<span class="keyword">struct</span> rpmsg_endpoint *ept);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>通过 API 的实现和 endpoint 函数表的声明可知，发送数据是通过<strong>端点</strong>进行的，这也证实了上述讲的“端点的职责是数据传输”。<br>既然如此，顺便看看 rpmsg_device 的函数表：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// drivers/rpmsg/rpmsg_internal.h:35 —— 信道级后端操作</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device_ops</span> &#123;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device</span> *(*<span class="title">create_channel</span>)(<span class="keyword">struct</span> <span class="title">rpmsg_device</span> *<span class="title">rpdev</span>,</span></span><br><span class="line"><span class="class">					       <span class="keyword">struct</span> <span class="title">rpmsg_channel_info</span> *<span class="title">chinfo</span>);</span></span><br><span class="line">	<span class="type">int</span> (*release_channel)(<span class="keyword">struct</span> rpmsg_device *rpdev,</span><br><span class="line">			       <span class="keyword">struct</span> rpmsg_channel_info *chinfo);</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_endpoint</span> *(*<span class="title">create_ept</span>)(<span class="keyword">struct</span> <span class="title">rpmsg_device</span> *<span class="title">rpdev</span>,</span></span><br><span class="line"><span class="class">					    <span class="title">rpmsg_rx_cb_t</span> <span class="title">cb</span>, <span class="title">void</span> *<span class="title">priv</span>,</span></span><br><span class="line"><span class="class">					    <span class="keyword">struct</span> <span class="title">rpmsg_channel_info</span> <span class="title">chinfo</span>);</span></span><br><span class="line">	<span class="type">int</span> (*announce_create)(<span class="keyword">struct</span> rpmsg_device *rpdev);</span><br><span class="line">	<span class="type">int</span> (*announce_destroy)(<span class="keyword">struct</span> rpmsg_device *rpdev);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>这两个函数表都声明在 <code>rpmsg_internal.h</code>。<strong>真正讲清楚 rpmsg 分层的不是任何一段长注释，而是这张头文件的摆放位置</strong>。<code>rpmsg_device</code>&#x2F;<code>rpmsg_endpoint</code>&#x2F; <code>rpmsg_driver</code> 放在 <code>include/linux/rpmsg.h</code>（对客户驱动可见），两张 ops 表放在<br><code>drivers/rpmsg/rpmsg_internal.h</code>（只有 backend 才会包含）。表格注释只有两句，其中第二句恰恰就是”必填集”的定义：</p>
+<blockquote>
+<p>Indirection table for the operations that a rpmsg backend should implement.</p>
+<p>In addition to @destroy_ept, the backend must at least implement @send and<br>@trysend, while the variants sending data off-channel are optional.</p>
+</blockquote>
+<p>这里有一个<strong>反例锚点</strong>，正好说明两张表为什么要分开：<code>virtio_rpmsg_bus.c</code> 为两张表各填了一份实现，而 Qualcomm 的 GLINK 后端同样各填一份。它们对 <code>send</code> 的语义完全一致（”把这个 payload 送给 dst”），但 <code>create_ept</code> 的实现天差地别（virtio 后端要在共享内存<br>里建缓冲池，GLINK 后端要发 intent 协商）。<strong>如果只有一张混合表，两种 backend 就得互相实现对方的空操作</strong>；拆成两张，各自只填自己有意义的部分，<code>sendto</code>&#x2F;<code>trysendto</code>&#x2F;<code>poll</code>&#x2F;<code>set_flow_control</code>&#x2F;<code>get_mtu</code> 五项在头文件里明确标注 optional ），backend 只需要保证 <code>destroy_ept</code>、<code>send</code>、<code>trysend</code> 三项。</p>
+<p>还有一个值得记录的<strong>非技术性疑问</strong>：<br>在 <code>virtio_rpmsg_bus.c</code> ，其 <code>struct rpmsg_endpoint_ops</code> 的 <code>send</code>&#x2F;<code>sendto</code>&#x2F;<code>trysend</code> 等类似的回调，其核心实现是 <code>rpmsg_send_offchannel_raw()</code> 。它设置了一道延迟，允许如果无可用的 txbuf 时，可阻塞等待 15 秒，其原话是：”The number ‘15’ itself was picked arbitrarily; there’s little point in asking drivers to provide a timeout value themselves.” 。这是作者承认这个数字是<strong>随便挑的</strong>，理由只是”不想因为远端行为异常就让调用者无限睡眠”。这类”拍脑袋但写下了理由”的决定在代码里无处推导，只能靠注释留存。</p>
+<h2 id="rpmsg与virtio，与remoteproc之间的联系"><a href="#rpmsg与virtio，与remoteproc之间的联系" class="headerlink" title="rpmsg与virtio，与remoteproc之间的联系"></a>rpmsg与virtio，与remoteproc之间的联系</h2><p>remoteproc 和 rpmsg 之间，究竟是谁调用谁？<br>答案令人意外：<strong>它们之间没有任何直接的函数调用</strong>。<code>rpmsg_core.c</code> 不包含 <code>remoteproc.h</code>，<code>remoteproc_core.c</code> 不调用任何 <code>rpmsg_*()</code>。两层之间的全部联系压缩在一个结构体和一个平台设备名上。</p>
+<h3 id="RSC-VDEV-”rproc-virtio”平台设备"><a href="#RSC-VDEV-”rproc-virtio”平台设备" class="headerlink" title="RSC_VDEV-&gt;”rproc-virtio”平台设备"></a>RSC_VDEV-&gt;”rproc-virtio”平台设备</h3><p>在 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 提到，资源表内有一个表项，名为 <code>RSC_VDEV</code>。当启动&#x2F;绑定远程核时，调用 <code>rproc_handle_resources()</code> 扫到这个条目，它调用 <code>rproc_handle_vdev()</code>，核心动作只有一行：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 用资源表里的参数注册一个平台设备</span></span><br><span class="line">	pdev = platform_device_register_data(dev, <span class="string">&quot;rproc-virtio&quot;</span>, PLATFORM_DEVID_AUTO,</span><br><span class="line">					     &amp;rvdev_data, <span class="keyword">sizeof</span>(rvdev_data));</span><br></pre></td></tr></table></figure>
+<p>“rproc-virtio” 是一个平台驱动名，实现在 <code>drivers/remoteproc/remoteproc_virtio.c</code> 。它被 probe 时，会把资源表里声明的 vring 地址包成一个标准的 <code>struct virtio_device</code> 交给 virtio 核心。于是数据结构长成这样：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-class-layering.svg"></div>
+`struct rproc_vdev`（`include/linux/remoteproc.h`）就是那个**握手的物证**：它既是 `rproc` 链表 `rvdevs` 里的一个节点（remoteproc 视角：我代持的一台 virtio 设备），又通过**按值内嵌**的 `struct rproc_subdev subdev`（`remoteproc.h`）成为生命周期跟随者（`rproc_start_subdevices()` 会把它一起启动/停止），同时还**持有指向**一个独立注册的 `struct platform_device *pdev`（`remoteproc.h`，rpmsg 视角：一台 virtio 设备）。
+注意是**指针**不是内嵌：这台平台设备是 `platform_device_register_data()` 单独注册出来的，这也解释了为什么注册时必须用 `PLATFORM_DEVID_AUTO` 防止多核场景下 sysfs 重名。**一个结构体、三个身份，这就是接缝的全部厚度。**
+
+<p>另外，在以上流程图中发现，为什么需要两个 vring ？vring 的本体是 VIRTIO 的 virtqueue split ，在前文已经讲述其选用的原因。这两个 vring 分别作为 TX 和 RX 的消息队列，来管理该信息传递的使用请求。<br>以运行 Linux 的 CPU 为主 CPU 来举例，比如主 CPU 和从 CPU 双方约定这两个 vring 的 ID 分别是 0 和 1 ：</p>
+<ul>
+<li>在主 CPU 视角，vring0 是 RX 消息队列；vring1 是 TX 消息队列；</li>
+<li>在从 CPU 视角，vring0 是 TX 消息队列；vring1 是 RX 消息队列。</li>
+</ul>
+<p>注意 <code>rproc_vring</code>（<code>remoteproc.h</code>）里有的 <code>notifyid</code> ，它存储 vring 的 ID 号，这是发送&#x2F;接收信号的主要信息源。这也是主要的抽象层，RPMSG 和 Remoteproc 框架不管发送&#x2F;接收信号的物理介质是什么，不管是否经过 Mailbox ，不管动用什么手段，能把信息源发送给对端，对端也能发回消息源即可。vring 是落在共享内存里的环形缓冲区，而 Linux 告诉远程核”第几个 vring”用的不是指针而是这个整数。远程核的固件和 Linux 各自维护一张 notifyid → vring 的映射，这张表不需要两边一致生成，只要资源表里写清楚了就行。</p>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><h3 id="RPMSG框架结构"><a href="#RPMSG框架结构" class="headerlink" title="RPMSG框架结构"></a>RPMSG框架结构</h3><p>根据以上的讲解，得出以下框图：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/rpmsg-structure.drawio.png"></div>
+
+<h2 id="一条消息的往返"><a href="#一条消息的往返" class="headerlink" title="一条消息的往返"></a>一条消息的往返</h2><div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-seq-msg-journey.svg"></div>
+
+<p>逐段读这张图：</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>代码</th>
+<th>所在层</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>rpmsg_send()</code></td>
+<td><code>drivers/rpmsg/rpmsg_core.c</code></td>
+<td>rpmsg 核</td>
+</tr>
+<tr>
+<td><code>virtio_rpmsg_send()</code></td>
+<td><code>drivers/rpmsg/virtio_rpmsg_bus.c</code></td>
+<td>rpmsg backend</td>
+</tr>
+<tr>
+<td><code>get_a_tx_buf()</code></td>
+<td><code>drivers/rpmsg/virtio_rpmsg_bus.c</code></td>
+<td>rpmsg backend</td>
+</tr>
+<tr>
+<td><code>virtqueue_add_outbuf()</code></td>
+<td><code>drivers/virtio/virtio_ring.c</code></td>
+<td><strong>virtio 核心</strong></td>
+</tr>
+<tr>
+<td><code>virtqueue_kick()</code></td>
+<td><code>drivers/virtio/virtio_ring.c</code></td>
+<td><strong>virtio 核心</strong></td>
+</tr>
+<tr>
+<td><code>rproc_virtio_notify()</code></td>
+<td><code>drivers/remoteproc/remoteproc_virtio.c</code></td>
+<td><strong>remoteproc 层</strong></td>
+</tr>
+<tr>
+<td><code>ops-&gt;kick()</code></td>
+<td><code>drivers/remoteproc/remoteproc_core.c</code> 的 <code>rproc_ops</code></td>
+<td>厂商驱动</td>
+</tr>
+</tbody></table>
+<p>**中间五步全是标准 virtio 代码，remoteproc 只在最后一步被”借用”了一次。**看那段借用代码有多短（<code>drivers/remoteproc/remoteproc_virtio.c</code>，略去一行 <code>dev_dbg</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// rpmsg 世界通往硬件的最后一跳</span></span><br><span class="line"><span class="type">static</span> <span class="type">bool</span> <span class="title function_">rproc_virtio_notify</span><span class="params">(<span class="keyword">struct</span> virtqueue *vq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc_vring</span> *<span class="title">rvring</span> =</span> vq-&gt;priv;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc</span> *<span class="title">rproc</span> =</span> rvring-&gt;rvdev-&gt;rproc;</span><br><span class="line">	<span class="type">int</span> notifyid = rvring-&gt;notifyid;</span><br><span class="line"></span><br><span class="line">	rproc-&gt;ops-&gt;kick(rproc, notifyid);</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>厂商驱动的 <code>kick</code> 通常就是发一次 mailbox 消息。以 ST STM32MP1 的 M4 为例（<code>drivers/remoteproc/stm32_rproc.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// &quot;门铃&quot;的全部内容（节选，省略处含 int err 声明）</span></span><br><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">stm32_rproc_kick</span><span class="params">(<span class="keyword">struct</span> rproc *rproc, <span class="type">int</span> vqid)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">stm32_rproc</span> *<span class="title">ddata</span> =</span> rproc-&gt;priv;</span><br><span class="line">	<span class="type">unsigned</span> <span class="type">int</span> i;</span><br><span class="line">	<span class="type">int</span> err;                     <span class="comment">/* ← 在省略处 */</span></span><br><span class="line"></span><br><span class="line">	<span class="keyword">for</span> (i = <span class="number">0</span>; i &lt; MBOX_NB_MBX; i++) &#123;</span><br><span class="line">		<span class="keyword">if</span> (vqid != ddata-&gt;mb[i].vq_id)</span><br><span class="line">			<span class="keyword">continue</span>;</span><br><span class="line">		...</span><br><span class="line">		err = mbox_send_message(ddata-&gt;mb[i].chan, <span class="string">&quot;kick&quot;</span>);</span><br><span class="line">		...</span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>反向</strong>（远程核 → Linux）是对称的：远程核写自己的 mailbox 触发中断，厂商驱动的回调调用 <code>rproc_vq_interrupt()</code>（<code>remoteproc_virtio.c</code>，），它用 <code>idr_find()</code>把 notifyid 换回 virtqueue，然后交给标准 virtio 的 <code>vring_interrupt()</code>（<code>virtio_ring.c</code>），后者唤醒注册在 vring 上的回调 <code>rpmsg_recv_done()</code>（<code>virtio_rpmsg_bus.c</code>）→ <code>rpmsg_recv_single()</code>→ <code>idr_find()</code> 按 <code>dst</code>找端点 → 调用客户驱动的 <code>ept-&gt;cb()</code>。</p>
+<p>把两个方向放在一起，结论可以写成一句话，它就是本章的<strong>架构论题</strong>：</p>
+<blockquote>
+<p>**rpmsg 负责”说什么、说给谁”，virtio 负责”怎么说”，remoteproc 只负责”替这块物理芯片按一下门铃”。**两层之间唯一的物理耦合，是固件在资源表里写下的那一条 <code>RSC_VDEV</code>，和 <code>struct rproc_vdev</code> 这个三重身份的接缝结构。</p>
+</blockquote>
+<h1 id="virtio-桥-让远程核成为一台-virtio-设备"><a href="#virtio-桥-让远程核成为一台-virtio-设备" class="headerlink" title="virtio 桥 - 让远程核成为一台 virtio 设备"></a>virtio 桥 - 让远程核成为一台 virtio 设备</h1><h2 id="一台-virtio-设备需要什么"><a href="#一台-virtio-设备需要什么" class="headerlink" title="一台 virtio 设备需要什么"></a>一台 virtio 设备需要什么</h2><h3 id="virtio-驱动向-transport-索要的六样东西"><a href="#virtio-驱动向-transport-索要的六样东西" class="headerlink" title="virtio 驱动向 transport 索要的六样东西"></a>virtio 驱动向 transport 索要的六样东西</h3><p>先站在 virtio 驱动作者的角度做最简建模。一个 virtio 驱动（比如 virtio_blk）完全不关心对面是 QEMU、是一块 PCIe 卡、还是一颗 Cortex-M4，它只向 <code>struct virtio_device</code> 索要六样东西：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>驱动需要</th>
+<th>它调的接口</th>
+<th>virtio 核心转发的回调</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>被发现：总线上有一台 <code>id.device</code> 匹配我的设备</td>
+<td>总线 match</td>
+<td><code>virtio_dev_match()</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>复位与进度：让设备回到已知状态、汇报协商进度</td>
+<td><code>virtio_reset_device()</code> &#x2F; <code>virtio_add_status()</code></td>
+<td><code>config-&gt;reset</code> &#x2F; <code>config-&gt;get_status</code> &#x2F; <code>config-&gt;set_status</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>特性协商：读设备支持的位、写双方都接受的位</td>
+<td><code>virtio_get_features()</code> &#x2F; <code>finalize_features</code></td>
+<td><code>config-&gt;get_features</code> &#x2F; <code>config-&gt;finalize_features</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>设备私有配置（MAC 地址、容量、队列数……）</td>
+<td><code>virtio_cread_*</code> &#x2F; <code>virtio_cwrite_*</code></td>
+<td><code>config-&gt;get</code> &#x2F; <code>config-&gt;set</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>队列：把 <code>num</code> 个描述符环挂到共享内存上</td>
+<td><code>virtio_find_vqs()</code></td>
+<td><code>config-&gt;find_vqs</code> &#x2F; <code>config-&gt;del_vqs</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>通知与被通知：加完缓冲告诉对面、被对面叫醒</td>
+<td><code>virtqueue_kick()</code> &#x2F; 队列回调</td>
+<td><code>vq-&gt;notify</code> ←→ <code>vring_interrupt()</code></td>
+</tr>
+</tbody></table>
+<p>这六样东西在 <code>struct virtio_config_ops</code> 里一共 <strong>18 个成员</strong>。virtio 核心对所有”设备侧差异”的建模，就浓缩成这一张函数指针表——<strong>谁实现了这张表，谁就是一台 virtio 设备的”对面的那一边”</strong>。Rusty Russell 2007 年设计这套接口时的目标是让”不同虚拟化实现共享同一批驱动”，LWN 239238 把它转述为”把 guest 侧驱动与 hypervisor 实现专属代码分开，两边各自维护、互不牵连”。这个目标在本章变成一个更激进的应用：对面既不是 hypervisor 也不是硬件，而是一颗跑着实时操作系统的核。</p>
+<h3 id="对比锚点：PCI-transport-用寄存器，rproc-桥用结构体字段"><a href="#对比锚点：PCI-transport-用寄存器，rproc-桥用结构体字段" class="headerlink" title="对比锚点：PCI transport 用寄存器，rproc 桥用结构体字段"></a>对比锚点：PCI transport 用寄存器，rproc 桥用结构体字段</h3><p>同样的六样东西，两种 transport 给出两种完全不同的实现方式，这正是最有穿透力的一组对比：</p>
+<table>
+<thead>
+<tr>
+<th>需求</th>
+<th>virtio-pci（寄存器）</th>
+<th>rproc-virtio（共享内存）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>复位</td>
+<td>写 PCI 配置空间的 status 位</td>
+<td><code>rsc-&gt;status = 0</code></td>
+</tr>
+<tr>
+<td>设备特性</td>
+<td>读 32&#x2F;64 位 feature 寄存器</td>
+<td>读 <code>rsc-&gt;dfeatures</code>，固件编译期写死</td>
+</tr>
+<tr>
+<td>协商结果</td>
+<td>写 guest features 寄存器</td>
+<td>写 <code>rsc-&gt;gfeatures</code>，远端轮询共享表</td>
+</tr>
+<tr>
+<td>config space</td>
+<td>一段 BAR 里的 I&#x2F;O &#x2F; MMIO 寄存器</td>
+<td><code>fw_rsc_vdev</code> 后面 <code>config_len</code> 字节</td>
+</tr>
+<tr>
+<td>队列地址</td>
+<td>驱动分配内存，把物理地址写进队列 PFN 寄存器</td>
+<td>内存早已由主机分配好（carveout），只把 <code>da</code> 回写进表</td>
+</tr>
+<tr>
+<td>通知</td>
+<td>写 PCI 的 notify 寄存器，触发对端 vCPU 注入</td>
+<td><code>ops-&gt;kick(rproc, notifyid)</code> → 一条 mailbox 消息</td>
+</tr>
+<tr>
+<td>中断</td>
+<td>PCI MSI-X 向量</td>
+<td>mailbox 中断 → <code>rproc_vq_interrupt(notifyid)</code></td>
+</tr>
+</tbody></table>
+<p>左边每一行都是”一次寄存器访问”，右边每一行都是”一次普通内存读写”或”一条 mailbox 消息”。**桥的工作就是把左边那套访问语义原封不动地搬到右边，且不改动 virtio 核心与驱动的任何一行代码。**注意第 5 行的差异最关键：PCI 的队列内存是驱动（guest 侧）分好再告诉设备的，而 rproc 桥是主机先分好内存、驱动来”认领” 。</p>
+<p>顺带说清一个容易混淆的点：virtio 的标准图景是”guest 里的驱动 ↔ host 里的设备”。remoteproc 场景里没有虚拟机，Linux 自己就在 host 上，于是 <code>rsc_table.h</code> 的注释专门道歉：</p>
+<blockquote>
+<p>unlike virtualization systems, the term ‘host’ here means the Linux side which is running remoteproc to control the remote processors. We use the name ‘gfeatures’ to comply with virtio’s terms, though there isn’t really any virtualized guest OS here: it’s the host which is responsible for negotiating the final features. Yeah, it’s a bit confusing.</p>
+</blockquote>
+<p><code>gfeatures</code>（guest features）这个 <code>g</code> 是历史包袱，它真正的含义是”<strong>主机协商完要回写的那份结果</strong>“。本章统一用”主机侧&#x2F;远端侧”，只在引用字段名时保留 <code>gfeatures</code>。</p>
+<p>所以说，RPMSG 所用的 VirtIO 并非是 VirtIO ，而是一种<strong>数据结构</strong>。</p>
+<h2 id="两段式实例化：先有躯壳，后有设备"><a href="#两段式实例化：先有躯壳，后有设备" class="headerlink" title="两段式实例化：先有躯壳，后有设备"></a>两段式实例化：先有躯壳，后有设备</h2><h3 id="第一段：资源表解释期，只造-platform-device"><a href="#第一段：资源表解释期，只造-platform-device" class="headerlink" title="第一段：资源表解释期，只造 platform_device"></a>第一段：资源表解释期，只造 platform_device</h3><p>在 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 的《vdev：资源表里最重的一条》提到，调用 <code>rproc_handle_vdev()</code> 解析 RSC_VDEV 表项，里含 config_len 的截断检查，这里把它的校验一次列全，共<strong>三道</strong>：</p>
+<ol>
+<li>长度截断:</li>
+</ol>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* make sure resource isn&#x27;t truncated */</span></span><br><span class="line">rsc_size = struct_size(rsc, vring, rsc-&gt;num_of_vrings);</span><br><span class="line"><span class="keyword">if</span> (size_add(rsc_size, rsc-&gt;config_len) &gt; avail) &#123;</span><br><span class="line">	dev_err(dev, <span class="string">&quot;vdev rsc is truncated\n&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<ol start="2">
+<li>检查 RSC_VDEV 表项是否存在被篡改：</li>
+</ol>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* make sure reserved bytes are zeroes */</span></span><br><span class="line"><span class="keyword">if</span> (rsc-&gt;reserved[<span class="number">0</span>] || rsc-&gt;reserved[<span class="number">1</span>]) &#123;</span><br><span class="line">	dev_err(dev, <span class="string">&quot;vdev rsc has non zero reserved bytes\n&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<ol start="3">
+<li><code>num_of_vrings</code> 数量是否合理:</li>
+</ol>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* we currently support only two vrings per rvdev */</span></span><br><span class="line"><span class="keyword">if</span> (rsc-&gt;num_of_vrings &gt; ARRAY_SIZE(rvdev-&gt;vring)) &#123;</span><br><span class="line">	dev_err(dev, <span class="string">&quot;too many vrings: %d\n&quot;</span>, rsc-&gt;num_of_vrings);</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>三道都过之后，它调用：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">pdev = platform_device_register_data(dev, <span class="string">&quot;rproc-virtio&quot;</span>, PLATFORM_DEVID_AUTO, &amp;rvdev_data,</span><br><span class="line">				     <span class="keyword">sizeof</span>(rvdev_data));</span><br></pre></td></tr></table></figure>
+<p><code>platform_device_register_data()</code> 内部走 <code>device_register()</code> → <code>device_add()</code>，平台驱动的 <code>probe</code> <strong>同步执行</strong>。也就是说，<code>rproc_virtio_probe()</code>（<code>remoteproc_virtio.c</code>）发生在 <code>rproc_handle_resources()</code> 的调用栈里，即启动&#x2F;绑定远程核时进行。</p>
+<p>这决定了后面所有写回落点，所以值得停下来确认一遍调用序（boot 路径）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">rproc_fw_boot</span><br><span class="line"> ├ rproc_handle_resources</span><br><span class="line"> │   └ rproc_handle_vdev                     ← 只造 platform_device</span><br><span class="line"> │      └ platform_device_register_data      ← probe 同步执行</span><br><span class="line"> │         └ rproc_virtio_probe              ← 远端未上电</span><br><span class="line"> ├ rproc_alloc_registered_carveouts          ← 此刻才真正拿到 vring 内存</span><br><span class="line"> └ rproc_start</span><br></pre></td></tr></table></figure>
+<p><code>rproc_virtio_probe()</code> 本身只做登记，不碰任何硬件，这里说主要的点：</p>
+<ol>
+<li>新建 rproc_vdev ，并赋予 id 和 index 。</li>
+<li>继承来自 Remoteproc 设备的 DMA 能力：<code>copy_dma_range_map()</code> 复制父设备的 <code>dma_range_map</code>，<code>set_dma_ops()</code> 继承 DMA ops，<code>dma_coerce_mask_and_coherent()</code> 继承地址位宽。</li>
+<li>调用两次 <code>rproc_parse_vring()</code> : 把 <code>num/align</code> 从资源表表项 RSC_VDEV 复制到 <code>struct rproc_vring</code> 。每个 vring 对应一个 <code>rproc_vring</code> 。</li>
+<li>调用两次 <code>rproc_alloc_vring()</code> ：登记 carveout 欠账并分配 <code>notifyid</code> 。</li>
+<li>调用 <code>rproc_add_rvdev()</code> 把自己挂上 <code>rproc-&gt;rvdevs</code> 链表。</li>
+<li>把 <code>rvdev-&gt;subdev.start/.stop</code> 指向 <code>rproc_vdev_do_start/.do_stop</code> ，并调用 <code>rproc_add_subdev()</code> ，与 Remoteproc 共享电源生命周期 。</li>
+</ol>
+<h3 id="第二段：subdev-启动期，长出真正的-virtio-device"><a href="#第二段：subdev-启动期，长出真正的-virtio-device" class="headerlink" title="第二段：subdev 启动期，长出真正的 virtio_device"></a>第二段：subdev 启动期，长出真正的 virtio_device</h3><p>第二段发生在 <code>ops-&gt;start()</code> <strong>之后</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">rproc_start</span><br><span class="line"> ├ memcpy(loaded_table, cached_table)  +  table_ptr 切换</span><br><span class="line"> ├ rproc-&gt;ops-&gt;start(rproc)            ← 远端开始执行</span><br><span class="line"> └ rproc_start_subdevices</span><br><span class="line">     └ subdev-&gt;start = rproc_vdev_do_start</span><br><span class="line">        └ rproc_add_virtio_dev(rvdev, rvdev-&gt;id)</span><br><span class="line">           ├ 检查 ops-&gt;kick 是否存在</span><br><span class="line">           ├ 为 vdev 配置 DMA 内存池（见《vring 落在哪块内存》）</span><br><span class="line">           ├ kzalloc_obj(*vdev)</span><br><span class="line">           └ register_virtio_device(vdev)</span><br></pre></td></tr></table></figure>
+
+<p><code>rproc_add_virtio_dev()</code> 当中有三件事值得逐行看。第一件是硬性前置条件：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (rproc-&gt;ops-&gt;kick == <span class="literal">NULL</span>) &#123;</span><br><span class="line">	ret = -EINVAL;</span><br><span class="line">	dev_err(dev, <span class="string">&quot;.kick method not defined for %s\n&quot;</span>, rproc-&gt;name);</span><br><span class="line">	<span class="keyword">goto</span> out;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>没有 <code>kick</code> 就拒绝注册，不是静默退化。这个检查是 2020-03-25 由 Nikita Shubin 补上的（<code>791c13b709dd</code>）。</p>
+<p>第二件是字段装配：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">vdev = kzalloc_obj(*vdev);</span><br><span class="line"><span class="keyword">if</span> (!vdev) &#123;</span><br><span class="line">	ret = -ENOMEM;</span><br><span class="line">	<span class="keyword">goto</span> out;</span><br><span class="line">&#125;</span><br><span class="line">vdev-&gt;id.device	= id,                       <span class="comment">/* == fw_rsc_vdev.id */</span></span><br><span class="line">vdev-&gt;config = &amp;rproc_virtio_config_ops,</span><br><span class="line">vdev-&gt;dev.parent = dev;                     <span class="comment">/* = &amp;rvdev-&gt;pdev-&gt;dev */</span></span><br><span class="line">vdev-&gt;dev.release = rproc_virtio_dev_release;</span><br></pre></td></tr></table></figure>
+
+<p>四个字段就完成了设备身份：设备类型来自资源表，行为来自那张 18 成员的 ops 表，归属来自 device 树的父子关系。<br><strong><code>struct virtio_device</code> 与 <code>struct rproc_vdev</code> 之间没有任何指针互指</strong>，它们的联系只有”vdev 的父设备是 rvdev 的平台设备”这一条，反查靠函数 <code>vdev_to_rvdev()</code>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">struct</span> rproc_vdev *<span class="title function_">vdev_to_rvdev</span><span class="params">(<span class="keyword">struct</span> virtio_device *vdev)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">platform_device</span> *<span class="title">pdev</span>;</span></span><br><span class="line"></span><br><span class="line">	pdev = container_of(vdev-&gt;dev.parent, <span class="keyword">struct</span> platform_device, dev);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> platform_get_drvdata(pdev);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>每一条 <code>get/set/status/features</code> 回调都要先走这趟反查才能找到资源表。</p>
+<p>第三件是 <code>register_virtio_device()</code>。从这里开始，控制权交给 virtio 核心：</p>
+<ol>
+<li><code>dev-&gt;dev.bus = &amp;virtio_bus</code>，<code>ida_alloc</code> 分配全局序号，<code>dev_set_name(&quot;virtio%u&quot;)</code> 。从此 <code>/sys/bus/virtio/devices/virtioN</code> 里多了一个条目。</li>
+<li><code>virtio_reset_device(dev)</code> → <code>config-&gt;reset</code> → <code>rsc-&gt;status = 0</code>，<strong>这是主机第一次”敲”这台设备</strong>，敲的是共享内存里的一个字节。</li>
+<li><code>virtio_add_status(ACKNOWLEDGE)</code> → <code>rsc-&gt;status |= 1</code>，意为<strong>主机发现这台设备</strong>；</li>
+<li><code>device_add(&amp;dev-&gt;dev)</code> → 总线 match → <code>virtio_dev_probe()</code> → 特性协商 → 具体驱动 <code>drv-&gt;probe()</code>。</li>
+</ol>
+<p>第 4 步是本章的”深水区”，它意味着<strong>在 <code>rproc_start()</code> 还没返回的时候，rpmsg 驱动的 <code>probe</code> 已经在跑了</strong>。我们把这条链画出来，按生命周期侧与注册窗口侧分两段：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-vdev-start-1.svg"></div>
+
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-vdev-start-2.svg"></div>
+
+<p>上图止于 <code>rproc_add_virtio_dev()</code> 的入口（kick 检查与 DMA 池选择），下图从它体内的 <code>register_virtio_device()</code> 接着走。</p>
+<p>这两张图合起来是本章的脊椎：<strong>从”远端开始跑固件”到”主机敲出第一脚门铃”，中间隔了八步，且全部在同一个内核调用栈里完成。</strong></p>
+<h3 id="为什么分两步创建-VirtIO-设备：一个-kobject-教训"><a href="#为什么分两步创建-VirtIO-设备：一个-kobject-教训" class="headerlink" title="为什么分两步创建 VirtIO 设备：一个 kobject 教训"></a>为什么分两步创建 VirtIO 设备：一个 kobject 教训</h3><p>读到这里自然要问：为什么不干脆在 probe 里把 <code>virtio_device</code> 也一起建了？答案是 <code>d4c036fec321</code>（Loic Pallardy，2019-02-20，”remoteproc: fix recovery procedure”）用一条真实 bug 回答过。提交说明原文：</p>
+<blockquote>
+<p>struct virtio_dev is not correctly reinitialized like done at initial allocation thanks to kzalloc() and kobject is considered as already initialized by kernel. … This patch disentangles struct virtio_dev from struct rproc_vdev as the two struct don’t have the same life-cycle. struct virtio_dev is now allocated on rproc_start() and released on rproc_stop().</p>
+</blockquote>
+<p>问题出在 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 的《Remoteproc的崩溃与恢复》讲过的崩溃恢复：恢复路径走 <code>rproc_stop()</code> → <code>rproc_start()</code>，不经过 shutdown&#x2F;boot。如果 <code>struct virtio_device</code> 活在 <code>rproc_vdev</code>（probe 时建、remove 时释放）里，那么第二次 start 只是 <code>unregister</code>&#x2F;<code>register</code> 同一个对象。而 kobject 生命周期规定”释放后才能重新初始化”，一个从未被释放、只被反注册的对象不能再次 <code>device_initialize()</code>。解法是<strong>把生命周期切成两半</strong>：</p>
+<ul>
+<li><code>struct rproc_vdev</code>（含 vring 欠账、notifyid、rsc_offset）&#x3D; <strong>平台设备生命周期</strong>，probe 建、remove 灭；</li>
+<li><code>struct virtio_device</code>（kobject 那一半）&#x3D; <strong>start&#x2F;stop 生命周期</strong>，每次 <code>rproc_add_virtio_dev()</code> 新 <code>kzalloc</code>，每次 stop 被 unregister 并在 release 里 <code>kfree</code> 。</li>
+</ul>
+<p>这个切分有一个立刻可以验证的推论：<strong>在崩溃恢复这类 stop→start 循环里，同一批 vring 内存与 notifyid 编号会被复用</strong>（<code>echo stop</code> 走的是 shutdown，那会把编号与表项彻底归还）。<br><code>rproc_vdev_do_start()</code> 对立的是 <code>rproc_vdev_do_stop()</code> ，被 <code>rproc_stop_subdevices()</code> 调用。<br><code>rproc_vdev_do_stop()</code> 的实现如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">rproc_vdev_do_stop</span><span class="params">(<span class="keyword">struct</span> rproc_subdev *subdev, <span class="type">bool</span> crashed)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc_vdev</span> *<span class="title">rvdev</span> =</span> container_of(subdev, <span class="keyword">struct</span> rproc_vdev, subdev);</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device</span> *<span class="title">dev</span> =</span> &amp;rvdev-&gt;pdev-&gt;dev;</span><br><span class="line">	<span class="type">int</span> ret;</span><br><span class="line"></span><br><span class="line">	ret = device_for_each_child(dev, <span class="literal">NULL</span>, rproc_remove_virtio_dev);</span><br><span class="line">	<span class="keyword">if</span> (ret)</span><br><span class="line">		dev_warn(dev, <span class="string">&quot;can&#x27;t remove vdev child device: %d\n&quot;</span>, ret);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>它只调用 <code>device_for_each_child()</code> ，其中 <code>rproc_remove_virtio_dev()</code> 的调用流程为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">unregister_virtio_device()</span><br><span class="line">  → 驱动 remove() </span><br><span class="line">    → config-&gt;del_vqs() -&gt; rproc_virtio_del_vqs()</span><br><span class="line">      → __rproc_virtio_del_vqs()</span><br></pre></td></tr></table></figure>
+<p>后者只是把 <code>rvring-&gt;vq = NULL</code> 并 <code>vring_del_virtqueue(vq)</code>。<strong>拆掉的是 virtio 核心那个 <code>struct virtqueue</code> 包装对象，不是 vring 内存，也不是 notifyid</strong>。只有走到 <code>rproc_virtio_remove()</code>（即 rproc 生命周期终结、平台设备被移除）才会逐环 <code>rproc_free_vring()</code>：<code>idr_remove(&amp;rproc-&gt;notifyids, …)</code> 归还编号，并把表里 <code>da = -1</code>、<code>notifyid = -1</code>。</p>
+<p>一句话：<strong>vring 内存与 notifyid 是”设备”的资产，随平台设备生灭；<code>virtqueue</code> 是”驱动与设备之间的会话”，随 start&#x2F;stop 生灭。</strong></p>
+<h2 id="rproc-vdev：三重身份与三个编号"><a href="#rproc-vdev：三重身份与三个编号" class="headerlink" title="rproc_vdev：三重身份与三个编号"></a><code>rproc_vdev</code>：三重身份与三个编号</h2><h3 id="三重身份，谁先谁后"><a href="#三重身份，谁先谁后" class="headerlink" title="三重身份，谁先谁后"></a>三重身份，谁先谁后</h3><p>三个身份的<strong>诞生时刻其实在同一毫秒内</strong>，因为 probe 是同步的；真正重要的是它们的<strong>装配次序</strong>——<code>rproc_virtio_probe()</code> 里每一行都依赖前一行：</p>
+<table>
+<thead>
+<tr>
+<th>次序</th>
+<th>身份</th>
+<th>写入点</th>
+<th>依赖</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>platform_device 的驱动数据</td>
+<td><code>platform_set_drvdata(pdev, rvdev)</code></td>
+<td>前面 <code>devm_kzalloc</code> 已建好 rvdev</td>
+</tr>
+<tr>
+<td>2</td>
+<td>rproc 链表节点</td>
+<td><code>rproc_add_rvdev()</code></td>
+<td>依赖 <code>rvdev-&gt;rproc</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>subdev（乘客）</td>
+<td><code>rvdev-&gt;subdev.start/.stop</code> + <code>rproc_add_subdev()</code></td>
+<td>依赖身份 2 已挂上 rproc</td>
+</tr>
+</tbody></table>
+<p>另外一个值得点名的细节：subdev 只注册了 <code>start</code> 和 <code>stop</code> 两个回调，<code>prepare</code>&#x2F;<code>unprepare</code> 留空。 subdev 四回调次序为：prepare（正序）→ <code>ops-&gt;start</code> → start（正序）→ stop（逆序）→ <code>ops-&gt;stop</code> → unprepare（逆序）。virtio 乘客不需要 prepare&#x2F;unprepare，因为它要的内存（vring carveout）在更早的 <code>rproc_alloc_registered_carveouts()</code> 阶段已经兑现了，那是 <code>rproc_fw_boot()</code> 里的一步，先于 <code>rproc_start()</code> 的 prepare subdev。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-class-rvdev.svg"></div>
+
+<p>图中没有 <code>rproc_vdev → virtio_device</code> 的直接边：两个结构体唯一的联系是 device 树的父子关系加一条 <code>platform_get_drvdata</code> 反查。</p>
+<h3 id="三个编号：id、index、rsc-offset"><a href="#三个编号：id、index、rsc-offset" class="headerlink" title="三个编号：id、index、rsc_offset"></a>三个编号：id、index、rsc_offset</h3><p><code>rproc_vdev</code> 上挂着三个容易被混为一谈的编号，各自的用途完全不同：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>来源</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>fw_rsc_vdev.id</code></td>
+<td><strong>设备类型</strong>（<code>VIRTIO_ID_*</code>），最终变成 <code>vdev-&gt;id.device</code>，驱动匹配用它</td>
+</tr>
+<tr>
+<td><code>index</code></td>
+<td><code>rproc-&gt;nb_vdev++</code></td>
+<td><strong>资源表里第几个 vdev</strong>，只用来拼 carveout 名字：<code>vdev&lt;index&gt;vring&lt;i&gt;</code> &#x2F; <code>vdev&lt;index&gt;buffer</code></td>
+</tr>
+<tr>
+<td><code>rsc_offset</code></td>
+<td>资源表条目偏移</td>
+<td><strong>回链</strong>：所有 <code>get/set/status/features</code> 回调用 <code>table_ptr + rsc_offset</code> 定位 <code>fw_rsc_vdev</code></td>
+</tr>
+</tbody></table>
+<p><code>index</code> 有一个专门的坑：它从 0 起算，但只在<strong>每个 rproc 内部</strong>唯一。core:509-513 的注释解释了为什么不能用 index 当设备号</p>
+<blockquote>
+<p>“When there is more than one remote processor, rproc-&gt;nb_vdev number is same for each separate instances of ‘rproc’. If rvdev_data.index is used as device id, then we get duplication in sysfs”。</p>
+</blockquote>
+<p>所以 <code>platform_device_register_data()</code> 传的是 <code>PLATFORM_DEVID_AUTO</code> ，让设备核心自选编号。这个改动迟至 2022-10-24 才落地（<code>65fcf3872f83</code>，Shengjiu Wang，”remoteproc: core: Auto select rproc-virtio device id”），是典型的”多核 SoC 普及后才暴露的单实例假设”。</p>
+<p><code>rsc_offset</code> 则是 <code>rproc_mem_entry.rsc_offset</code> 的姊妹字段：carveout 那条 <code>rsc_offset</code> 回写的是内存条款，vdev 这条回链支撑的是整个 virtio 语义。<strong>没有 <code>rsc_offset</code>，就没有”config space &#x3D; 资源表字段”这回事</strong>。每次回调都得重新 <code>table_ptr + rsc_offset</code> 找到自己的 <code>fw_rsc_vdev</code>，这意味着如果 <code>table_ptr</code> 被切到另一份拷贝，桥读写的就是新那份，不需要任何桥侧改动。</p>
+<h2 id="vring-落在哪块内存"><a href="#vring-落在哪块内存" class="headerlink" title="vring 落在哪块内存"></a>vring 落在哪块内存</h2><h3 id="vring-就是一条按名查找的-carveout"><a href="#vring-就是一条按名查找的-carveout" class="headerlink" title="vring 就是一条按名查找的 carveout"></a>vring 就是一条按名查找的 carveout</h3><p>在 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 的《 vdev：资源表里最重的一条》说过：”vring 就是一条匿名为 <code>vdev%dvring%d</code> 的 carveout” ，本节讲它的消费者视角。先看 <code>rproc_alloc_vring()</code> 的两条路：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">size = PAGE_ALIGN(vring_size(rvring-&gt;num, rvring-&gt;align));</span><br><span class="line">rsc = (<span class="type">void</span> *)rproc-&gt;table_ptr + rvdev-&gt;rsc_offset;</span><br><span class="line"></span><br><span class="line">mem = rproc_find_carveout_by_name(rproc, <span class="string">&quot;vdev%dvring%d&quot;</span>,</span><br><span class="line">				  rvdev-&gt;index, i);</span><br><span class="line"><span class="keyword">if</span> (mem) &#123;</span><br><span class="line">	<span class="keyword">if</span> (rproc_check_carveout_da(rproc, mem, rsc-&gt;vring[i].da, size))</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">	mem = rproc_mem_entry_init(dev, <span class="literal">NULL</span> <span class="comment">/*va*/</span>, <span class="number">0</span> <span class="comment">/*dma*/</span>,</span><br><span class="line">				   size, rsc-&gt;vring[i].da,</span><br><span class="line">				   rproc_alloc_carveout, rproc_release_carveout,</span><br><span class="line">				   <span class="string">&quot;vdev%dvring%d&quot;</span>, rvdev-&gt;index, i);</span><br><span class="line">	rproc_add_carveout(rproc, mem);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h3 id="汇合点：rp-find-vq-，没有内存就-ENOMEM"><a href="#汇合点：rp-find-vq-，没有内存就-ENOMEM" class="headerlink" title="汇合点：rp_find_vq()，没有内存就 -ENOMEM"></a>汇合点：<code>rp_find_vq()</code>，没有内存就 <code>-ENOMEM</code></h3><p>两条路最终在 <code>rp_find_vq()</code>汇合——它是 <code>config-&gt;find_vqs</code> 的实现体，也是整座桥里唯一同时接触”内存、virtio 核心、资源表”三方的函数：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (id &gt;= ARRAY_SIZE(rvdev-&gt;vring))</span><br><span class="line">	<span class="keyword">return</span> ERR_PTR(-EINVAL);            <span class="comment">/* 最多 2 个 vq */</span></span><br><span class="line"><span class="keyword">if</span> (!name)</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">NULL</span>;                        <span class="comment">/* 可选队列占位，不算错 */</span></span><br><span class="line"></span><br><span class="line">mem = rproc_find_carveout_by_name(rproc, <span class="string">&quot;vdev%dvring%d&quot;</span>,</span><br><span class="line">				  rvdev-&gt;index, id);</span><br><span class="line"><span class="keyword">if</span> (!mem || !mem-&gt;va)</span><br><span class="line">	<span class="keyword">return</span> ERR_PTR(-ENOMEM);            <span class="comment">/* 实际报错来源 */</span></span><br><span class="line"></span><br><span class="line">rvring = &amp;rvdev-&gt;vring[id];</span><br><span class="line">addr = mem-&gt;va;                         <span class="comment">/* CPU 侧用 va */</span></span><br><span class="line">num = rvring-&gt;num;</span><br><span class="line">size = vring_size(num, rvring-&gt;align);</span><br><span class="line"><span class="built_in">memset</span>(addr, <span class="number">0</span>, size);                  <span class="comment">/*  清零 */</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="地址与-notifyid-的协商：三次写回、一次誊抄"><a href="#地址与-notifyid-的协商：三次写回、一次誊抄" class="headerlink" title="地址与 notifyid 的协商：三次写回、一次誊抄"></a>地址与 notifyid 的协商：三次写回、一次誊抄</h2><h3 id="三层”协商”"><a href="#三层”协商”" class="headerlink" title="三层”协商”"></a>三层”协商”</h3><p>“协商”三层：</p>
+<ol>
+<li><strong>固件给初值</strong>：<code>fw_rsc_vdev_vring</code> 里的 <code>da</code>（固件期望的设备地址，或 <code>FW_RSC_ADDR_ANY</code> 表示”主机定”）与 <code>notifyid</code>（占位，固件通常填 0）。</li>
+<li><strong>主机重排 notifyid</strong>：<code>rproc_alloc_vring()</code> 在 probe 阶段执行 <code>idr_alloc(&amp;rproc-&gt;notifyids, rvring, 0, 0, GFP_KERNEL)</code>，拿到的编号存进 <code>rvring-&gt;notifyid</code>，并回写 <code>rsc-&gt;vring[i].notifyid = notifyid</code>。</li>
+<li><strong>主机用实际地址二次写回 da</strong>：<code>rp_find_vq()</code> 的 <code>rsc-&gt;vring[id].da = mem-&gt;da</code> 。此时 <code>mem-&gt;da</code> 可能就是固件给的初值，也可能是 <code>dma_alloc_coherent()</code> 分出来的地址截成 32 位。</li>
+</ol>
+<p><code>idr</code> 本身就是一张<strong>双向路由表</strong>：正向 kick 不查它（<code>rproc_virtio_notify()</code> 直接读 <code>rvring-&gt;notifyid</code> ），反向 <code>rproc_vq_interrupt()</code> 用 <code>idr_find(&amp;rproc-&gt;notifyids, notifyid)</code>从编号还原到 <code>rproc_vring</code>。<code>idr_alloc</code> 的起点是 0、无上限、<strong>rproc 级</strong>（跨该核上所有 vdev 共享一个编号空间）。</p>
+<h3 id="远端什么时候、通过哪条路径读到-notifyid"><a href="#远端什么时候、通过哪条路径读到-notifyid" class="headerlink" title="远端什么时候、通过哪条路径读到 notifyid"></a>远端什么时候、通过哪条路径读到 notifyid</h3><p>答案分两个阶段。</p>
+<blockquote>
+<p>看之前回顾 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 的《三份拷贝的完整账目》</p>
+</blockquote>
+<p><strong>阶段一（boot 路径）：notifyid 在远端上电前就写进了表，交付靠一次 <code>memcpy</code>。</strong><br><code>rproc_alloc_vring()</code> 执行前 <code>table_ptr == cached_table</code> ，的回写落在主机 RAM 的草稿上，远端根本看不见。真正交付发生在 <code>rproc_start()</code>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/*</span></span><br><span class="line"><span class="comment"> * The starting device has been given the rproc-&gt;cached_table as the</span></span><br><span class="line"><span class="comment"> * resource table. The address of the vring along with the other</span></span><br><span class="line"><span class="comment"> * allocated resources (carveouts etc) is stored in cached_table.</span></span><br><span class="line"><span class="comment"> * In order to pass this information to the remote device we must copy</span></span><br><span class="line"><span class="comment"> * this information to device memory. We also update the table_ptr so</span></span><br><span class="line"><span class="comment"> * that any subsequent changes will be applied to the loaded version.</span></span><br><span class="line"><span class="comment"> */</span></span><br><span class="line">loaded_table = rproc_find_loaded_rsc_table(rproc, fw);</span><br><span class="line"><span class="keyword">if</span> (loaded_table) &#123;</span><br><span class="line">	<span class="built_in">memcpy</span>(loaded_table, rproc-&gt;cached_table, rproc-&gt;table_sz);</span><br><span class="line">	rproc-&gt;table_ptr = loaded_table;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>memcpy</code> 之后、<code>ops-&gt;start()</code> 之前，资源表在设备内存里的那份已经带着最终的 notifyid。<strong>远端固件读到它的路径不在内核里</strong>：它自己从自己已知的位置（ELF 的 <code>.resource_table</code> 节地址，主机用 <code>sh_addr</code> 定位的那一份 ）把表解析一遍。这是固件启动代码自己的事，内核对此唯一的义务是”在我按 start 之前把表写好”。</p>
+<p><strong>阶段一（attach 路径）：没有誊抄，回写即刻可见。</strong><br><code>rproc_attach()</code> 里 <code>rproc_set_rsc_table()</code> 把 <code>table_ptr</code> 直接指到 <code>ops-&gt;get_loaded_rsc_table()</code> 返回的、<code>ioremap</code> 出来的远端内存（<code>cached_table = NULL</code>）。于是 <code>rproc_handle_vdev()</code> → probe → <code>rproc_alloc_vring()</code> 这条链，写的就是<strong>活着的共享内存</strong>。远端是否”看到”取决于它什么时候再去读那几个字节，一般来说，是当创建好 virtio_rpmsg_bus 的那一刻，即 <code>rpmsg_probe()</code> 完成的那一刻，远程核就去读那几个字节。</p>
+<p><strong>阶段二：<code>rp_find_vq()</code> 的第二次回写，远端怎么知道？</strong><br>这次回写发生在 <code>ops-&gt;start()</code> 之后，<code>table_ptr</code> 已经指向设备内存，所以写的数据直接落在共享内存。远端怎么知道？<strong>内核没有为它提供任何专门的通知机制</strong>。远端能感知到这件事的途径只有三条，都靠约定：</p>
+<ol>
+<li><strong>读表</strong>：远端固件（OpenAMP 一类协议栈）通常在初始化 vdev 时重新读一遍 <code>rsc-&gt;vring[id].da</code>，或者干脆轮询等它从 <code>FW_RSC_ADDR_ANY</code> 变成实际地址。</li>
+<li><strong>读 status 字节</strong>：主机在 <code>register_virtio_device()</code> 里先 <code>reset</code>（<code>status = 0</code>）再置 <code>ACKNOWLEDGE</code>，<code>virtio_dev_probe()</code> 再置 <code>DRIVER</code>、协商完置 <code>FEATURES_OK</code>，驱动 probe 成功后 <code>virtio_device_ready()</code> 置 <code>DRIVER_OK</code>。这些字节都写在同一块共享内存里，远端把它们当作”主机进度”来读。</li>
+<li><strong>等第一脚门铃</strong>：<code>rpmsg_probe</code> 尾部 <code>virtqueue_notify(vrp-&gt;rvq)</code> 是整条链上第一个跨进远端的事件。收到它，远端就知道主机侧已经把 vring 建好了。</li>
+</ol>
+<p>把时间线画出来（以 boot 为例）：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-seq-notifyid.svg"></div>
+
+<p>注意阶段二内部的真实次序：<strong>da 回写（第 12 步）发生在 DRIVER（第 9 步）、gfeatures 写回（第 10 步）、FEATURES_OK（第 11 步）之后</strong>，因为 <code>rp_find_vq()</code> 是驱动 <code>probe</code> 里 <code>find_vqs</code> 调进来的，而 probe 在特性协商全部结束之后才开始。第 9 到第 13 步之间有一个缺口要指出来：<strong>主机写 da（第 12 步）与远端读 da（第 15 步）之间没有同步原语</strong>。内核侧能做的只是”保证我先写、后敲门”，而这是后续要讲的 <code>weak_barriers = false</code> 的全部意义，用强制的内存屏障保证 vring 的写先于门铃到达远端。</p>
+<h3 id="回收侧的对称设计"><a href="#回收侧的对称设计" class="headerlink" title="回收侧的对称设计"></a>回收侧的对称设计</h3><p><code>rproc_free_vring()</code> 在回收时把编号还回去，并且<strong>只碰 <code>cached_table</code></strong>，注释块原文把理由讲得很完整：</p>
+<blockquote>
+<p>At this point rproc_stop() has been called and the installed resource table in the remote processor memory may no longer be accessible. As such and as per rproc_stop(), rproc-&gt;table_ptr points to the cached resource table (rproc-&gt;cached_table). The cached resource table is only available when a remote processor has been booted by the remoteproc core, otherwise it is NULL.</p>
+</blockquote>
+<p>于是 <code>rproc_free_vring()</code> 写成：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (rproc-&gt;table_ptr) &#123; </span><br><span class="line">	… </span><br><span class="line">	rsc-&gt;vring[idx].da = <span class="number">-1</span>; </span><br><span class="line">	rsc-&gt;vring[idx].notifyid = <span class="number">-1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="config-space、status、features：把寄存器换成字段"><a href="#config-space、status、features：把寄存器换成字段" class="headerlink" title="config space、status、features：把寄存器换成字段"></a>config space、status、features：把寄存器换成字段</h2><h3 id="一张-ops-表，九个实现"><a href="#一张-ops-表，九个实现" class="headerlink" title="一张 ops 表，九个实现"></a>一张 ops 表，九个实现</h3><p><code>rproc_virtio_config_ops</code>（<code>r_v:327-337</code>）只实现 18 个成员中的 9 个，逐成员对照：</p>
+<table>
+<thead>
+<tr>
+<th>ops 成员</th>
+<th>实现</th>
+<th>资源表落点 &#x2F; 要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>.get_features</code></td>
+<td><code>rproc_virtio_get_features</code></td>
+<td><code>return rsc-&gt;dfeatures</code>；注释 “provide the vdev features as retrieved from the firmware”</td>
+</tr>
+<tr>
+<td><code>.finalize_features</code></td>
+<td><code>rproc_virtio_finalize_features</code></td>
+<td>两道过滤后 <code>rsc-&gt;gfeatures = vdev-&gt;features</code></td>
+</tr>
+<tr>
+<td><code>.find_vqs</code></td>
+<td><code>rproc_virtio_find_vqs</code></td>
+<td>循环调 <code>rp_find_vq()</code></td>
+</tr>
+<tr>
+<td><code>.del_vqs</code></td>
+<td><code>rproc_virtio_del_vqs</code> → <code>__rproc_virtio_del_vqs</code></td>
+<td><code>rvring-&gt;vq = NULL</code> + <code>vring_del_virtqueue()</code>，不动内存与 notifyid</td>
+</tr>
+<tr>
+<td><code>.reset</code></td>
+<td><code>rproc_virtio_reset</code></td>
+<td><code>rsc-&gt;status = 0</code></td>
+</tr>
+<tr>
+<td><code>.set_status</code></td>
+<td><code>rproc_virtio_set_status</code></td>
+<td><code>rsc-&gt;status = status</code></td>
+</tr>
+<tr>
+<td><code>.get_status</code></td>
+<td><code>rproc_virtio_get_status</code></td>
+<td><code>return rsc-&gt;status</code></td>
+</tr>
+<tr>
+<td><code>.get</code></td>
+<td><code>rproc_virtio_get</code></td>
+<td><code>cfg = &amp;rsc-&gt;vring[rsc-&gt;num_of_vrings]</code>，<code>memcpy(buf, cfg + offset, len)</code></td>
+</tr>
+<tr>
+<td><code>.set</code></td>
+<td><code>rproc_virtio_set</code></td>
+<td>同上反向</td>
+</tr>
+</tbody></table>
+<h3 id="status-字节：一台没有寄存器的设备怎么”汇报进度”"><a href="#status-字节：一台没有寄存器的设备怎么”汇报进度”" class="headerlink" title="status 字节：一台没有寄存器的设备怎么”汇报进度”"></a>status 字节：一台没有寄存器的设备怎么”汇报进度”</h3><p>virtio 标准里的 status 是设备侧的一个字节，驱动单向写、设备单向看。rproc 桥把它变成共享内存里的 <code>rsc-&gt;status</code>。整条状态流转如下：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-state-status.svg"></div>
+
+<p>三个非显而易见的点。</p>
+<ul>
+<li>第一，<code>reset</code> 在 <code>register_virtio_device()</code> 里被调用，注释写道 “We always start by resetting the device, in case a previous driver messed it up”，<strong>对一个”设备”做复位，实际动作是把自己刚要用的那个字节清零</strong>。</li>
+<li>第二，<code>virtio_dev_remove()</code>在驱动 remove 后有 <code>WARN_ON_ONCE(dev-&gt;config-&gt;get_status(dev))</code>，期望驱动已把 status 清干净；对 rproc 桥来说这又是读共享内存，远端若在主机 remove 期间自己写了 status 位，就会触发这条 WARN。</li>
+<li>第三，<code>VIRTIO_CONFIG_S_NEEDS_RESET</code>（0x40）这座桥从不设置，它属于支持运行时重连的设备，rproc 的”重连”是整个 unregister&#x2F;register 循环。</li>
+</ul>
+<h2 id="通知为什么退化成一次门铃中断"><a href="#通知为什么退化成一次门铃中断" class="headerlink" title="通知为什么退化成一次门铃中断"></a>通知为什么退化成一次门铃中断</h2><h3 id="正向：从-virtqueue-kick-到一条-mailbox-消息"><a href="#正向：从-virtqueue-kick-到一条-mailbox-消息" class="headerlink" title="正向：从 virtqueue_kick() 到一条 mailbox 消息"></a>正向：从 <code>virtqueue_kick()</code> 到一条 mailbox 消息</h3><p>virtio 驱动加完缓冲后调 <code>virtqueue_kick(vq)</code>，它是两步：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">bool</span> <span class="title function_">virtqueue_kick</span><span class="params">(<span class="keyword">struct</span> virtqueue *vq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">if</span> (virtqueue_kick_prepare(vq))</span><br><span class="line">		<span class="keyword">return</span> virtqueue_notify(vq);</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>第一步 <code>virtqueue_kick_prepare()</code>是<strong>通知抑制</strong>：有两个判断方式，一是是否已堆积了一定量的请求发送给 Virtio Device ；二是检查 used 表的 <code>VRING_USED_F_NO_NOTIFY</code> 标志是被清除。两者任一一个为 True ，则 <code>needs_kick = True</code> 。 <strong>这就是 virtio 的”中断抑制”在主机→设备方向上的形态，rproc 桥原样继承</strong>。因为抑制逻辑读写的 avail&#x2F;used 表就躺在 carveout 内存里，远端固件用同样的规则写 <code>avail_event</code>&#x2F;<code>used_flags</code> 即可参与。</p>
+<p>第二步 <code>virtqueue_notify()</code> ：调 <code>vq-&gt;notify(_vq)</code>，返回 false 就把 <code>vq-&gt;broken = true</code> 标记队列损坏。对 rproc 桥，<code>vq-&gt;notify</code> 是 <code>rproc_virtio_notify()</code> ：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* kick the remote processor, and let it know which virtqueue to poke at */</span></span><br><span class="line"><span class="type">static</span> <span class="type">bool</span> <span class="title function_">rproc_virtio_notify</span><span class="params">(<span class="keyword">struct</span> virtqueue *vq)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc_vring</span> *<span class="title">rvring</span> =</span> vq-&gt;priv;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc</span> *<span class="title">rproc</span> =</span> rvring-&gt;rvdev-&gt;rproc;</span><br><span class="line">	<span class="type">int</span> notifyid = rvring-&gt;notifyid;</span><br><span class="line"></span><br><span class="line">	dev_dbg(&amp;rproc-&gt;dev, <span class="string">&quot;kicking vq index: %d\n&quot;</span>, notifyid);</span><br><span class="line"></span><br><span class="line">	rproc-&gt;ops-&gt;kick(rproc, notifyid);</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>两层之间最后一跳，就这一句 <code>rproc-&gt;ops-&gt;kick(rproc, notifyid)</code>。<strong>virtio 环层唯一向 remoteproc 要的东西，是一个”带编号的门铃”。</strong></p>
+<h3 id="ops-kick-的编号怎么变成硬件动作"><a href="#ops-kick-的编号怎么变成硬件动作" class="headerlink" title="ops-&gt;kick 的编号怎么变成硬件动作"></a><code>ops-&gt;kick</code> 的编号怎么变成硬件动作</h3><p>参考<a href="Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Mailbox框架分析与实践</a> 的《Mailbox在AMP通信的重要性》。</p>
+<h3 id="weak-barriers-false：为什么门铃不能插队"><a href="#weak-barriers-false：为什么门铃不能插队" class="headerlink" title="weak_barriers = false：为什么门铃不能插队"></a><code>weak_barriers = false</code>：为什么门铃不能插队</h3><p><code>rp_find_vq()</code> 里那个 <code>false</code> 实参是整座桥最容易看漏、又最不能省的一行。<code>vring_new_virtqueue()</code> 把它存进 <code>vq-&gt;weak_barriers</code>，virtio 环层的所有屏障都经它分流：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">virtio_mb</span><span class="params">(<span class="type">bool</span> weak_barriers)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">if</span> (weak_barriers)</span><br><span class="line">		virt_mb();</span><br><span class="line">	<span class="keyword">else</span></span><br><span class="line">		mb();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>weak_barriers == false</code> 意味着 virtio 环层用<strong>强制屏障</strong>（<code>mb()</code>&#x2F;<code>rmb()</code>&#x2F;<code>wmb()</code>）而非 SMP 屏障。为什么？见 <code>dd6da1c5e99a</code>（Ohad Ben-Cohen，2012-02-22，”remoteproc: don’t use virtio’s weak barriers”）给出的完整推理：</p>
+<blockquote>
+<p>When creating a virtqueue for rpmsg, tell virtio we’re not interested in “weak” smp barriers, since we’re talking to a real device. On ARM, this means using a DSB instead of a DMB, which is needed for platforms that kick the remote processor using some kind of a mailbox device mapped to Device memory (otherwise the kick can jump ahead and wake the remote processor before it has observed the changes to the vrings).</p>
+</blockquote>
+<p><strong>SMP 屏障只约束”可见顺序”，不约束”设备观察顺序”</strong>；一旦门铃走的是 Device 内存（mailbox 寄存器），CPU 完全可能把那笔写重排到 vring 写之前——远端被唤醒、读 vring、看到空的。这行代码的历史背景是 2011-11-29 的 RFC（”virtio: use mandatory barriers for remote processor vdevs”）：Ohad 最初提议加一个 <code>VIRTIO_RING_F_REMOTEPROC</code> 特性位做运行时分支，讨论后收敛成现在这个更简单的形态——<strong>创建队列时以布尔参数声明性质</strong>，既不牺牲 SMP 虚拟化的性能，也不给 IPC 场景留坑。这是”在正确性与性能之间选参数化”的一个漂亮案例。</p>
+<h3 id="反向：一次门铃中断的解剖"><a href="#反向：一次门铃中断的解剖" class="headerlink" title="反向：一次门铃中断的解剖"></a>反向：一次门铃中断的解剖</h3><p>远端踢回来的路径由厂商驱动发起：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">irqreturn_t</span> <span class="title function_">rproc_vq_interrupt</span><span class="params">(<span class="keyword">struct</span> rproc *rproc, <span class="type">int</span> notifyid)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rproc_vring</span> *<span class="title">rvring</span>;</span></span><br><span class="line"></span><br><span class="line">	dev_dbg(&amp;rproc-&gt;dev, <span class="string">&quot;vq index %d is interrupted\n&quot;</span>, notifyid);</span><br><span class="line"></span><br><span class="line">	rvring = idr_find(&amp;rproc-&gt;notifyids, notifyid);</span><br><span class="line">	<span class="keyword">if</span> (!rvring || !rvring-&gt;vq)</span><br><span class="line">		<span class="keyword">return</span> IRQ_NONE;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> vring_interrupt(<span class="number">0</span>, rvring-&gt;vq);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>它是给”平台专属 rproc 驱动”用的：远端通知某个 vring 有消息时调用，返回 <code>IRQ_NONE</code> 表示该 vring 无消息、<code>IRQ_HANDLED</code> 表示已处理。树内 13 处调用全部落在 <code>drivers/remoteproc/</code>（imx_dsp 与 keystone、da8xx 各是两连发，其余单发）。最典型的是 stm32，因为它还揭示了<strong>为什么要绕 workqueue</strong>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* stm32_rproc.c */</span></span><br><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">stm32_rproc_mb_vq_work</span><span class="params">(<span class="keyword">struct</span> work_struct *work)</span></span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	mutex_lock(&amp;rproc-&gt;lock);</span><br><span class="line">	<span class="keyword">if</span> (rproc-&gt;state != RPROC_RUNNING &amp;&amp; rproc-&gt;state != RPROC_ATTACHED)</span><br><span class="line">		<span class="keyword">goto</span> unlock_mutex;</span><br><span class="line">	<span class="keyword">if</span> (rproc_vq_interrupt(rproc, mb-&gt;vq_id) == IRQ_NONE)</span><br><span class="line">		dev_dbg(&amp;rproc-&gt;dev, <span class="string">&quot;no message found in vq%d\n&quot;</span>, mb-&gt;vq_id);</span><br><span class="line">unlock_mutex:</span><br><span class="line">	mutex_unlock(&amp;rproc-&gt;lock);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">stm32_rproc_mb_callback</span><span class="params">(<span class="keyword">struct</span> mbox_client *cl, <span class="type">void</span> *data)</span></span><br><span class="line">&#123;</span><br><span class="line">	...</span><br><span class="line">	queue_work(ddata-&gt;workqueue, &amp;mb-&gt;vq_work);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>rproc-&gt;lock</code> 是在 <a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a> 讲过的生命周期锁，临界区覆盖整个固件加载与 <code>ops-&gt;start()</code>。mailbox 回调是原子上下文，<strong>不能睡眠等锁</strong>，所以先 <code>queue_work</code> 转到工作队列，再在工作线程里拿锁、检查状态、才调 <code>rproc_vq_interrupt()</code>。这一对函数把三件事一次讲清：反向通知必须过滤（远端可能在主机没准备好时敲门）、必须拿生命周期锁（vq 的存活性由生命周期状态决定）、不能在 mailbox 回调里拿（会自等待死锁）。</p>
+<p>最后一步 <code>vring_interrupt(0, rvring-&gt;vq)</code>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">	<span class="keyword">if</span> (!more_used(vq)) &#123;</span><br><span class="line">		pr_debug(<span class="string">&quot;virtqueue interrupt with no work for %p\n&quot;</span>, vq);</span><br><span class="line">		<span class="keyword">return</span> IRQ_NONE; </span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> (unlikely(vq-&gt;broken)) &#123;</span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> CONFIG_VIRTIO_HARDEN_NOTIFICATION</span></span><br><span class="line">		...</span><br><span class="line">		<span class="keyword">return</span> IRQ_NONE;</span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line">		<span class="keyword">return</span> IRQ_HANDLED;</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> (vq-&gt;event)</span><br><span class="line">		data_race(vq-&gt;event_triggered = <span class="literal">true</span>); </span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> (vq-&gt;vq.callback)</span><br><span class="line">		vq-&gt;vq.callback(&amp;vq-&gt;vq);</span><br></pre></td></tr></table></figure>
+
+<p><strong>“一次门铃中断”的本质</strong>可以用三句话概括：</p>
+<ol>
+<li><strong>没有 per-queue 硬件向量表。</strong> 所有 vring 共享一条 mailbox 通道或一根 IPC 线，<code>notifyid</code> 是唯一的区分手段；传统 IRQ 子系统的”中断号→设备”查表被替换成 <strong>idr 查表（<code>idr_find</code>）+ <code>more_used()</code> 软件判伪</strong>。</li>
+<li><strong><code>irq</code> 参数干脆传 0</strong>——这个参数在这里毫无意义，传 0 是一个显式的”此处没有硬件中断”声明。</li>
+<li><strong><code>IRQ_NONE</code> 的语义被重载</strong>：从”这个中断不归我”变成”门铃响了但没有消息（伪门铃）”。stm32 驱动据此打出 <code>dev_dbg(&quot;no message found in vq%d&quot;)</code>，把一个中断子系统的返回值当作 IPC 层的”空通知”来解读。</li>
+</ol>
+<p>把一次完整的往返画出来：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-seq-doorbell.svg"></div>
+
+<p>第 5 步（<code>ops-&gt;kick</code>）与第 7 步（远端回敲）用的是<strong>同一个 notifyid</strong>——两端靠这个整数对齐，中间没有握手，这就是此前说”notifyid 必须写进资源表”的原因。</p>
+<h1 id="rpmsg-总线——信道、端点与一条消息的旅程"><a href="#rpmsg-总线——信道、端点与一条消息的旅程" class="headerlink" title="rpmsg 总线——信道、端点与一条消息的旅程"></a>rpmsg 总线——信道、端点与一条消息的旅程</h1><h2 id="先立骨架：一条总线、两个”面”、两张指针表"><a href="#先立骨架：一条总线、两个”面”、两张指针表" class="headerlink" title="先立骨架：一条总线、两个”面”、两张指针表"></a>先立骨架：一条总线、两个”面”、两张指针表</h2><h3 id="为什么-rpmsg-有”两个面”"><a href="#为什么-rpmsg-有”两个面”" class="headerlink" title="为什么 rpmsg 有”两个面”"></a>为什么 rpmsg 有”两个面”</h3><p>rpmsg 的用户态面分两级（<code>/dev/rpmsg_ctrlN</code> 建端点、<code>/dev/rpmsgN</code> 收发）。落到代码里，这个”两级”对应的是<strong>两个完全不同的内核对象</strong>，它们名字都叫 rpmsg，却不是一回事：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>rpmsg_bus</code></th>
+<th><code>rpmsg_class</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>类型</td>
+<td><code>struct bus_type</code>（<code>rpmsg_core.c:508-516</code>）</td>
+<td><code>const struct class</code>（<code>rpmsg_core.c:23</code>）</td>
+</tr>
+<tr>
+<td>上面挂什么</td>
+<td><strong>信道设备</strong>（<code>rpmsg_device</code>，即 channel）</td>
+<td><strong>字符设备</strong>（<code>/dev/rpmsgN</code>、<code>/dev/rpmsg_ctrlN</code>）</td>
+</tr>
+<tr>
+<td>谁触发 probe</td>
+<td><code>device_add()</code> → 总线 match → <code>rpmsg_dev_probe</code></td>
+<td>无 probe 概念，只做命名与 devtmpfs</td>
+</tr>
+<tr>
+<td>回调</td>
+<td><code>match/uevent/probe/remove/dev_groups</code> 五个</td>
+<td>只有 <code>dev_release</code> 级别的杂物</td>
+</tr>
+</tbody></table>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-bus-class.svg"></div>
+
+<p>这个区分的价值后续会兑现：<strong>名字服务本身也是一个信道</strong>（地址 53），它也要走一遍 <code>rpmsg_dev_match → rpmsg_dev_probe</code>——只是它的”驱动”是内核自己注册的 <code>rpmsg_ns_driver</code>，而它 probe 出来的东西不暴露给用户态。rpmsg 把”发现服务”这件事做成了总线上的普通设备模型事件，而不是一堆 if&#x2F;else。</p>
+<h3 id="两张-ops-表：传输差异被压到哪一层"><a href="#两张-ops-表：传输差异被压到哪一层" class="headerlink" title="两张 ops 表：传输差异被压到哪一层"></a>两张 ops 表：传输差异被压到哪一层</h3><p><code>rpmsg_send()</code> 只有 3 行有效代码，一次 <code>ept-&gt;ops-&gt;send()</code> 转发。本章把这两张表完整摊开，因为<strong>谁实现了这两张表，谁就是一个 rpmsg 后端</strong>：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-class-ops.svg"></div>
+
+<p><code>rpmsg_endpoint_ops</code> <strong>只要求实现 <code>destroy_ept</code>、<code>send</code>、<code>trysend</code> 三个</strong>，其余全是可选。</p>
+<p>而 <code>rpmsg_device_ops</code> 里的 <code>announce_create/announce_destroy</code> 也是可选的，理由写在注释里：</p>
+<blockquote>
+<p>@announce_create and @announce_destroy are optional as the backend might advertise new channels implicitly by creating the endpoints.</p>
+</blockquote>
+<p>（中文：<code>@announce_create</code> 与 <code>@announce_destroy</code> 是可选的，因为后端可能通过创建端点<strong>隐式地</strong>通告新信道。）</p>
+<p>这张表定义在 <code>drivers/rpmsg/</code> 目录内部的私有头文件里，不在 <code>include/linux/rpmsg.h</code>。</p>
+<h2 id="寻址：32-位地址、32-字节名字，以及一个-0xFFFFFFFF"><a href="#寻址：32-位地址、32-字节名字，以及一个-0xFFFFFFFF" class="headerlink" title="寻址：32 位地址、32 字节名字，以及一个 0xFFFFFFFF"></a>寻址：32 位地址、32 字节名字，以及一个 0xFFFFFFFF</h2><h3 id="三元组与设备名"><a href="#三元组与设备名" class="headerlink" title="三元组与设备名"></a>三元组与设备名</h3><p><code>Documentation/staging/rpmsg.rst</code> 中用一句话定义了 rpmsg 的第一人称对象：</p>
+<blockquote>
+<p>Every rpmsg device is a communication channel with a remote processor (thus rpmsg devices are called channels). Channels are identified by a textual name and have a local (“source”) rpmsg address, and remote (“destination”) rpmsg address.</p>
+</blockquote>
+<p>（中文：每个 rpmsg 设备都是与一个远程处理器之间的通信信道（因此 rpmsg 设备也叫信道）。信道由一个文本名字标识，并拥有一个本地（”源”）rpmsg 地址和一个远程（”目的”）rpmsg 地址。）</p>
+<p>这个三元组落在 <code>struct rpmsg_device</code>（<code>include/linux/rpmsg.h</code>）的 <code>id.name[32]</code> + <code>src</code> + <code>dst</code> 上，匹配键的类型则定义在：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device_id</span> &#123;</span></span><br><span class="line">	<span class="type">char</span> name[RPMSG_NAME_SIZE];      <span class="comment">/* RPMSG_NAME_SIZE = 32，did:11 */</span></span><br><span class="line">	<span class="type">kernel_ulong_t</span> driver_data;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p><strong>匹配键只有名字，没有地址。</strong> 地址是运行期状态，不是类型。这一点的后果在后续会看到：同一个”服务类型”可以同时存在多个实例，靠地址区分，但驱动匹配只看名字。</p>
+<p>设备注册时这个三元组被直接写进设备名（<code>rpmsg_core.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">dev_set_name(dev, <span class="string">&quot;%s.%s.%d.%d&quot;</span>, dev_name(dev-&gt;parent),</span><br><span class="line">	     rpdev-&gt;id.name, rpdev-&gt;src, rpdev-&gt;dst);</span><br></pre></td></tr></table></figure>
+
+<p>于是在真实系统上你会看到 <code>/sys/bus/rpmsg/devices/virtio0.rpmsg-raw.53.53</code> 这样的路径——<strong>父设备名 + 信道名 + src + dst</strong>，寻址四元组的文本化。</p>
+<h3 id="匹配的三级fallback：id-table-→-driver-override-→-设备树"><a href="#匹配的三级fallback：id-table-→-driver-override-→-设备树" class="headerlink" title="匹配的三级fallback：id_table → driver_override → 设备树"></a>匹配的三级fallback：id_table → driver_override → 设备树</h3><p><code>rpmsg_dev_match()</code>（<code>rpmsg_core.c</code>）的顺序值得逐行看：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">ret = device_match_driver_override(dev, drv);   <span class="comment">/* 1 */</span></span><br><span class="line"><span class="keyword">if</span> (ret &gt;= <span class="number">0</span>)</span><br><span class="line">	<span class="keyword">return</span> ret;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (ids)                                        <span class="comment">/* 2 */</span></span><br><span class="line">	<span class="keyword">for</span> (i = <span class="number">0</span>; ids[i].name[<span class="number">0</span>]; i++)</span><br><span class="line">		<span class="keyword">if</span> (rpmsg_id_match(rpdev, &amp;ids[i])) &#123;</span><br><span class="line">			rpdev-&gt;id.driver_data = ids[i].driver_data;</span><br><span class="line">			<span class="keyword">return</span> <span class="number">1</span>;</span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">return</span> of_driver_match_device(dev, drv);        <span class="comment">/* 3 */</span></span><br></pre></td></tr></table></figure>
+
+<ol>
+<li>用户态可写 sysfs 的 <code>driver_override</code> 强行指定驱动（<code>rpmsg_bus</code> 是少数设了 <code>.driver_override = true</code> 的总线，ABI 文档见 <code>Documentation/ABI/testing/sysfs-bus-rpmsg</code> 的 <code>driver_override</code> 条目，<code>Date: April 2018</code>）；</li>
+<li>逐项比对 <code>id_table</code> 里的 32 字节名字（<code>rpmsg_id_match()</code> 就是 <code>strncmp</code>）；</li>
+<li>都不中才回落到设备树 compatible。</li>
+</ol>
+<p><strong>本版 rpmsg core 没有 <code>RPMSG_MATCH_ANY</code> 这样的通配宏。</strong>“什么信道都接”的语义不是靠 id_table 通配符实现的，而是靠 override，这一章马上会看到两个最重要的内部驱动（<code>rpmsg_ns</code>、<code>rpmsg_ctrl</code>）正是这么做的：它们<strong>没有 id_table</strong>，靠 <code>rpmsg_register_device_override()</code> 在注册时把 <code>rpdev-&gt;id.name</code> 改写掉再配 <code>device_set_driver_override()</code>来保证只有自己会被 probe 到。这是”内部消费者”与”普通客户端驱动”在总线模型里的分野。</p>
+<h3 id="5-2-3-地址空间的三段划分"><a href="#5-2-3-地址空间的三段划分" class="headerlink" title="5.2.3 地址空间的三段划分"></a>5.2.3 地址空间的三段划分</h3><p><code>RPMSG_ADDR_ANY = 0xFFFFFFFF</code> 在 rpmsg 里至少扮演三个角色，把它们分清是读懂本章的前提：</p>
+<table>
+<thead>
+<tr>
+<th>语境</th>
+<th>含义</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>建端点时</td>
+<td>“请给我动态分配一个地址”</td>
+<td><code>__rpmsg_create_ept</code> 的 <code>if (addr == RPMSG_ADDR_ANY)</code></td>
+</tr>
+<tr>
+<td>发送时</td>
+<td>非法值：源或目的任一为 ANY 直接拒绝</td>
+<td>错误信息原文 <code>&quot;invalid addr (src 0x%x, dst 0x%x)\n&quot;</code></td>
+</tr>
+<tr>
+<td>匹配时</td>
+<td>“这个字段不参与比较”</td>
+<td><code>rpmsg_device_match()</code> 的 <code>if (chinfo-&gt;src != RPMSG_ADDR_ANY &amp;&amp; …)</code></td>
+</tr>
+</tbody></table>
+<p>动态分配从哪里开始拿号？有一整段注释给出了答案，这也是”1024 个保留地址”的出处：</p>
+<blockquote>
+<p>Local addresses are dynamically allocated on-demand.<br>We do not dynamically assign addresses from the low 1024 range,<br>in order to reserve that address range for predefined services.</p>
+</blockquote>
+<p>（中文：本地地址按需动态分配。我们不会从低 1024 段里动态分配地址，以便把这一段预留给预定义的服务。）</p>
+<p>于是 32 位地址空间被切成三段：<code>[0, 1024)</code> 保留给预定义服务（53 号名字服务是其中最著名的居民，注释原文 “Address 53 is reserved for advertising remote services”）；<code>[1024, 0xFFFFFFFE]</code> 动态分配；<code>0xFFFFFFFF</code> 是”任意&#x2F;未指定”哨兵。<strong>这不是硬件约束，是纯软件约定</strong>，一个固件想用 7 号地址，只要它自己写死，<code>__rpmsg_create_ept</code> 的固定地址分支就会照办。</p>
+<h3 id="server-信道：announce-这一位"><a href="#server-信道：announce-这一位" class="headerlink" title="server 信道：announce 这一位"></a>server 信道：<code>announce</code> 这一位</h3><p><code>rpmsg_device</code> 还有一个容易被忽略的布尔字段 <code>announce</code>（<code>include/linux/rpmsg.h</code>，注释 “if set, rpmsg will announce the creation&#x2F;removal of this channel”）。它在哪里被置位？只有一处，建信道时：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/*</span></span><br><span class="line"><span class="comment"> * rpmsg server channels has predefined local address (for now),</span></span><br><span class="line"><span class="comment"> * and their existence needs to be announced remotely</span></span><br><span class="line"><span class="comment"> */</span></span><br><span class="line">rpdev-&gt;announce = rpdev-&gt;src != RPMSG_ADDR_ANY;</span><br></pre></td></tr></table></figure>
+
+<p>也就是说：<strong>本地地址是预先定义好的（非 ANY）&#x3D; 我是服务端 &#x3D; 我的存亡需要广播给对端</strong>。sysfs 文档把这个语义讲得更直白（<code>Documentation/ABI/testing/sysfs-bus-rpmsg</code>）：<strong><code>dst</code> 条目</strong>说，dst 若为 <code>0xffffffff</code>，则”可能是挂在这条信道上的内核驱动正在向远程处理器暴露一个服务，这使它成为一个本地 rpmsg server，它在监听任何远程 rpmsg 客户端都可能发来的入站消息，而不绑定到单一远端实体”；<strong><code>src</code> 条目</strong> 则用 <code>0xffffffff</code> 表达另一件事：这个地址还没有被分配，”可能是因为这条信道还没有驱动存在”。而 <code>announce</code> 条目则说 <code>announce</code> 告诉你”这个信道是否是被通告的本地服务端信道（取值 true 或 false）”。</p>
+<p>这个位真正生效的地方在 <code>virtio_rpmsg_announce_create()</code>，它的守卫条件是 <code>rpdev-&gt;announce &amp;&amp; rpdev-&gt;ept &amp;&amp; virtio_has_feature(vrp-&gt;vdev, VIRTIO_RPMSG_F_NS)</code> 三者同时成立。缺一不发。</p>
+<h2 id="端点：把”地址→回调”绑在一起，以及两把锁"><a href="#端点：把”地址→回调”绑在一起，以及两把锁" class="headerlink" title="端点：把”地址→回调”绑在一起，以及两把锁"></a>端点：把”地址→回调”绑在一起，以及两把锁</h2><h3 id="总线替驱动开端点"><a href="#总线替驱动开端点" class="headerlink" title="总线替驱动开端点"></a>总线替驱动开端点</h3><p><code>struct rpmsg_endpoint</code> 的头注释（<code>include/linux/rpmsg.h</code>）一句话说完它的本质：</p>
+<blockquote>
+<p>In essence, an rpmsg endpoint represents a listener on the rpmsg bus, as it binds an rpmsg address with an rx callback handler.</p>
+</blockquote>
+<p>（中文：本质上，一个 rpmsg 端点代表 rpmsg 总线上的一个监听者，它把一个 rpmsg 地址与一个 rx 回调函数绑定在一起。）</p>
+<p>字段只有 8 个：<code>rpdev</code>、<code>refcount</code>（kref）、<code>cb</code>、<code>flow_cb</code>、<code>cb_lock</code>、<code>addr</code>、<code>priv</code>、<code>ops</code>。注意 <code>ops</code> 指针也在这个”公开”结构体里，但它指向的类型 <code>rpmsg_endpoint_ops</code> 在 <code>rpmsg_internal.h</code>。所以客户端驱动拿得到指针、调不动细节。</p>
+<p>简单驱动根本不用自己建端点。<code>rpmsg_core.c</code> 的文档注释（<code>rpmsg_create_ept()</code> 头上）写得非常直白：</p>
+<blockquote>
+<p>Simple rpmsg drivers need not call rpmsg_create_ept, because an endpoint is already created for them when they are probed by the rpmsg bus (using the rx callback provided when they registered to the rpmsg bus).</p>
+</blockquote>
+<p>（中文：简单的 rpmsg 驱动不需要调用 rpmsg_create_ept，因为当它们被 rpmsg 总线 probe 时，就已经为它们创建好了端点（用的是它们注册到 rpmsg 总线时提供的那个 rx 回调）。）</p>
+<p>替它们做这件事的是总线的 <code>probe</code> 回调 <code>rpmsg_dev_probe()</code>，其头注释：</p>
+<blockquote>
+<p>when an rpmsg driver is probed with a channel, we seamlessly create it an endpoint, binding its rx callback to a unique local rpmsg address.</p>
+<p>if we need to, we also announce about this channel to the remote processor (needed in case the driver is exposing an rpmsg service).</p>
+</blockquote>
+<p>（中文：当一个 rpmsg 驱动被配上一条信道时，我们无缝地为它创建一个端点，把它的 rx 回调绑定到一个唯一的本地 rpmsg 地址上。必要时，我们还会向远程处理器通告这条信道（在驱动对外暴露一个 rpmsg 服务时需要这么做）。）</p>
+<p>执行序是：<code>dev_pm_domain_attach</code> → 若驱动提供了 <code>.callback</code> 则 <code>rpmsg_create_ept()</code>→ 把结果写回 <code>rpdev-&gt;ept</code> 并<strong>把动态分配到的地址回写进 <code>rpdev-&gt;src</code></strong>→ 顺带把驱动的 <code>.flowcontrol</code> 挂到 <code>ept-&gt;flow_cb</code>→ 调驱动的 <code>probe</code> → 若有端点则调用 <code>announce_create</code>。失败回滚链 <code>remove_rpdev → destroy_ept → out</code> 。</p>
+<h3 id="地址分配：idr-的区间语义"><a href="#地址分配：idr-的区间语义" class="headerlink" title="地址分配：idr 的区间语义"></a>地址分配：idr 的区间语义</h3><p>端点的容器是 <code>struct virtproc_info</code> 里的 <code>struct idr endpoints</code> ，key &#x3D; 本地 32 位地址，value &#x3D; <code>struct rpmsg_endpoint *</code>。分配逻辑在 <code>__rpmsg_create_ept()</code>，核心是以下代码的区间选择：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* do we need to allocate a local address ? */</span></span><br><span class="line"><span class="keyword">if</span> (addr == RPMSG_ADDR_ANY) &#123;</span><br><span class="line">	id_min = RPMSG_RESERVED_ADDRESSES;   <span class="comment">/* 1024 */</span></span><br><span class="line">	id_max = <span class="number">0</span>;                          <span class="comment">/* idr 约定：0 = 上限不限 */</span></span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">	id_min = addr;</span><br><span class="line">	id_max = addr + <span class="number">1</span>;                   <span class="comment">/* 区间为空 = 必须精确命中 */</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">mutex_lock(&amp;vrp-&gt;endpoints_lock);</span><br><span class="line">id = idr_alloc(&amp;vrp-&gt;endpoints, ept, id_min, id_max, GFP_KERNEL);</span><br></pre></td></tr></table></figure>
+
+<h3 id="两把锁：2012-年的两个-stable-修复"><a href="#两把锁：2012-年的两个-stable-修复" class="headerlink" title="两把锁：2012 年的两个 stable 修复"></a>两把锁：2012 年的两个 stable 修复</h3><p>端点的并发保护是本章最值得抄走的设计。<code>rpmsg_endpoint</code> 有两把锁，分工写在头注释里：</p>
+<blockquote>
+<p>@refcount: when this drops to zero, the ept is deallocated<br>@cb_lock: must be taken before accessing&#x2F;changing @cb</p>
+</blockquote>
+<p>（中文：<code>@refcount</code>：降为零时端点被释放；<code>@cb_lock</code>：访问或修改 <code>@cb</code> 之前必须持有。）</p>
+<p>为什么要两把？因为销毁与在途消息是一对竞态，而且<strong>一个锁解决不了</strong>。rpmsg 拆地址表用 <code>endpoints_lock</code>、拆回调指针用 <code>cb_lock</code>、拆对象本身用 kref，三件事的临界区长度完全不同。这套结构不是一开始就设计好的，而是 2012-07-04 同一天合入的两个 stable 修复补出来的：</p>
+<p><code>5a081caa04</code>（”rpmsg: avoid premature deallocation of endpoints”）先立 kref，提交说明把不变式写成了两难命题：</p>
+<blockquote>
+<p>If a message arrives while its endpoint is being removed (because the rpmsg driver was removed, or a recovery of a remote processor has kicked in) we must ensure atomicity, i.e.:</p>
+<ul>
+<li>Either the ept is removed before it is found</li>
+</ul>
+<p>or</p>
+<ul>
+<li>The ept is found but will not be freed until the callback returns</li>
+</ul>
+</blockquote>
+<p>（中文：如果一条消息到达时它的端点正在被移除（因为 rpmsg 驱动被移除了，或者远程处理器的恢复流程启动了），我们必须保证原子性，即：要么端点在被找到之前就被移除；要么端点被找到了，但在回调返回之前不会被释放。）</p>
+<p><code>15fd943af5</code>（”rpmsg: make sure inflight messages don’t invoke just-removed callbacks”）紧接着补第二把锁：</p>
+<blockquote>
+<p>We’ve made sure that endpoints will never be de-allocated after they were found by rpmsg core, but we also need to protect against the (rare) scenario where the rpmsg driver was just removed, and its callback function isn’t available anymore.</p>
+<p>This is achieved by introducing a callback mutex, which must be taken before the callback is invoked, and, obviously, before it is removed.</p>
+</blockquote>
+<p>（中文：我们已经确保端点在被 rpmsg core 找到之后绝不会被释放，但我们还要防住一种（罕见的）情况：rpmsg 驱动刚被移除，它的回调函数已经不可用了。做法是引入一个回调互斥锁，调用回调之前必须持有它，显然，移除回调之前也必须持有它。）</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-seq-ept-locks.svg"></div>
+
+<p>销毁侧代码只有 14 行，但每一步都精确挡住一种竞态：<code>idr_remove</code> 让<strong>新</strong>消息查不到；<code>ept-&gt;cb = NULL</code> 让<strong>在途</strong>消息不回调；两次 <code>kref_put</code>（销毁方一次、接收方一次）让对象在最后一个使用者离开后才真正 <code>kfree</code>。</p>
+<h2 id="一条-rpmsg-send-的完整旅程"><a href="#一条-rpmsg-send-的完整旅程" class="headerlink" title="一条 rpmsg_send() 的完整旅程"></a>一条 <code>rpmsg_send()</code> 的完整旅程</h2><h3 id="四路归一"><a href="#四路归一" class="headerlink" title="四路归一"></a>四路归一</h3><p><strong>四个公开 API，全部收敛到后端的同一个函数</strong>，只差三个参数的组合：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-send-api.svg"></div>
+后端的四个包装函数每个只有 3 行：从 `ept->addr` 取 `src`、从 `rpdev->dst` 或调用者取 `dst`、把 `true/false` 塞进 `wait`。真正的逻辑全部在 `rpmsg_send_offchannel_raw()` 里——它的头注释自称 "This function is the base implementation for all of the rpmsg sending API"，结尾还提醒一句 "Normally drivers shouldn't use this function directly"。
+
+<h3 id="缓冲池：512-块-512-字节是怎么算出来的"><a href="#缓冲池：512-块-512-字节是怎么算出来的" class="headerlink" title="缓冲池：512 块 512 字节是怎么算出来的"></a>缓冲池：512 块 512 字节是怎么算出来的</h3><p>先纠正一个流传很广的说法。<strong>树里没有 <code>RPMSG_NUM_BUFS</code> &#x2F; <code>RPMSG_BUF_SIZE</code> 这两个宏</strong>，真实符号是 <code>MAX_RPMSG_NUM_BUFS (512)</code> 与 <code>MAX_RPMSG_BUF_SIZE (512)</code> ，而运行期真正生效的是 <code>vrp-&gt;num_bufs</code>，它在 probe 里按 vring 大小缩放：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* we need less buffers if vrings are small */</span></span><br><span class="line"><span class="keyword">if</span> (virtqueue_get_vring_size(vrp-&gt;rvq) &lt; MAX_RPMSG_NUM_BUFS / <span class="number">2</span>)</span><br><span class="line">	vrp-&gt;num_bufs = virtqueue_get_vring_size(vrp-&gt;rvq) * <span class="number">2</span>;</span><br><span class="line"><span class="keyword">else</span></span><br><span class="line">	vrp-&gt;num_bufs = MAX_RPMSG_NUM_BUFS;</span><br><span class="line"></span><br><span class="line">vrp-&gt;buf_size = MAX_RPMSG_BUF_SIZE;</span><br></pre></td></tr></table></figure>
+
+<p>所以准确的说法是：<strong>至多 512 块（收发各 256），vring 太小则对半缩</strong>。这一手是 <code>b1b9891441</code>（2014-11-26，”rpmsg: use less buffers when vrings are small”）补的。</p>
+<p>内存来自一次 <code>dma_alloc_coherent()</code>，总量 <code>num_bufs * buf_size</code> ≤ 256KB，然后被从中间切开：前半 <code>vrp-&gt;rbufs</code> 是接收区，后半 <code>vrp-&gt;sbufs</code> 是发送区。<strong>接收区的全部缓冲在 probe 里就被一次性塞进 rvq</strong>，此后接收路径不再有任何分配。</p>
+<p>这个”512×512”的数字是<strong>纯驱动侧的决定</strong> ：</p>
+<blockquote>
+<p>We’re allocating buffers of 512 bytes each for communications. The number of buffers will be computed from the number of buffers supported by the vring, upto a maximum of 512 buffers (256 in each direction).</p>
+<p>Each buffer will have 16 bytes for the msg header and 496 bytes for the payload.</p>
+<p>This will utilize a maximum total space of 256KB for the buffers.</p>
+<p>We might also want to add support for user-provided buffers in time. This will allow bigger buffer size flexibility, and can also be used to achieve zero-copy messaging.</p>
+<p>Note that these numbers are purely a decision of this driver - we can change this without changing anything in the firmware of the remote processor.</p>
+</blockquote>
+<p>（中文：我们为通信分配每块 512 字节的缓冲。缓冲数量将根据 vring 支持的数量计算，至多 512 块（每个方向 256）。每块缓冲有 16 字节用作消息头，496 字节用作载荷。这将占用至多 256KB 的总空间。将来我们可能还想增加对用户自供缓冲的支持，这能带来更大的缓冲尺寸弹性，也可用来实现零拷贝消息。注意，这些数字纯粹是这个驱动的决定——我们改它们不需要改动远程处理器固件的任何东西。）</p>
+<p>最后一句是本章的关键：<strong>主机与远端之间没有”缓冲区大小”这条协商项</strong>。远端只认”一块一块的缓冲”，每块多大它不在乎。</p>
+<p><strong>远端怎么知道这些缓冲的地址？</strong> 答案是它不需要”知道”——<code>virtqueue_add_inbuf()</code> 把每个缓冲的 <code>dma_addr</code> 写进<strong>描述符表</strong>，再把这条描述符链的<strong>头索引</strong>挂进 avail 环；两者是 vring 的两个不同部分。而描述符表和 avail 环都落在 carveout 共享内存里，<strong>vring 只有一份</strong>，远端读到的就是同一份，不存在”副本”。在无 IOMMU 的平台上，<code>dma_addr</code> 就是设备看到的地址，两边天然一致；有 IOMMU 时则依赖 <code>vdev-&gt;dev.parent</code> 继承的 DMA 配置。桥不掺和，rpmsg 后端也不掺和。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-bufpool.svg"></div>
+
+<h3 id="两级分配器：”super-simple-buffer-allocator”"><a href="#两级分配器：”super-simple-buffer-allocator”" class="headerlink" title="两级分配器：”super simple buffer allocator”"></a>两级分配器：”super simple buffer allocator”</h3><p><code>get_a_tx_buf()</code>头上只有一行注释，却是全文件最诚实的自评：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* super simple buffer &quot;allocator&quot; that is just enough for now */</span></span><br></pre></td></tr></table></figure>
+
+<p>（中文：超级简单的缓冲”分配器”，眼下够用了。）</p>
+<p>它的两级策略：私有 <code>sbufs</code> 数组还没用完就线性往前切；用完了才调 <code>virtqueue_get_buf(vrp-&gt;svq, &amp;len)</code> 从 used 环回收对端处理完的缓冲。<strong>这个顺序不是随意的</strong>：先吃静态区意味着稳态下发送路径完全不碰 used 环，也就不需要等 TX complete 中断——这正是 <code>rpmsg_xmit_done()</code>可以把回收工作完全甩给发送者的前提。它的注释：</p>
+<blockquote>
+<p>This is invoked whenever the remote processor completed processing a TX msg we just sent it, and the buffer is put back to the used ring.</p>
+<p>Normally, though, we suppress this “tx complete” interrupt in order to avoid the incurred overhead.</p>
+</blockquote>
+<p>（中文：每当远程处理器处理完我们刚发给它的 TX 消息、把缓冲放回 used 环时，这个函数被调用。不过通常我们会抑制这个”TX 完成”中断，以避免它带来的开销。）</p>
+<p>第二句要按”注释自述的设计意图”来读，而不是既成事实。能抑制 svq 那次 TX complete 中断的手法在<strong>驱动（宿主）这一侧</strong>：往 <code>used_event</code>（发布在 <strong>avail 环尾</strong>）写一个序号，设备只在 used 环序号越过它时才发中断。<code>virtqueue_disable_cb()</code> 正是这么关中断的（event_idx 下把 <code>used_event</code> 写成 0，否则置 <code>VRING_AVAIL_F_NO_INTERRUPT</code>）。而<strong>本驱动从不调 <code>virtqueue_disable_cb(svq)</code></strong>（全 <code>drivers/rpmsg/</code> 目录里 <code>enable_cb</code>&#x2F;<code>disable_cb</code> 只有一处，就是 poll 里的 <code>virtqueue_enable_cb</code>；它也写 svq 的 <code>used_event</code>，但写的是”恢复回调”的正常值，不构成抑制）。另一向的门铃抑制归<strong>设备（远端）</strong>：它写 <code>avail_event</code>（发布在 <strong>used 环尾</strong>），抑制的是<strong>驱动发出的 kick</strong>（<code>virtqueue_kick_prepare()</code> 读它决定要不要敲）。也就是说，<code>rpmsg_xmit_done()</code> <strong>每次 TX complete 都会跑</strong>。</p>
+<p>于是整个回收闭环是这样的：<strong>发送者自己 <code>get_a_tx_buf()</code> 时顺手 <code>virtqueue_get_buf()</code></strong>，回收不在中断里，在下一个发送者的路径上。<strong>唤醒等待者的机制只有一套</strong>，<code>rpmsg_xmit_done()</code> 的 <code>wake_up_interruptible(&amp;vrp-&gt;sendq)</code>（全文件唯一一处 <code>wake_up</code>），由远端把 TX 缓冲放回 used 环并 kick svq 触发。<code>get_a_tx_buf()</code> 的回收<strong>不会</strong>唤醒任何人：下一个发送者只是顺手消费了 used 环、给自己拿走一块；等待者若既轮不到锁、又等不到那一次 TX complete，就只能睡满 15 秒。</p>
+<p>注意 <code>get_a_tx_buf()</code> 自己拿 <code>tx_lock</code>，而 <code>rpmsg_send_offchannel_raw()</code> 后面还要再拿一次 <code>tx_lock</code> 来投递。一把锁护两样东西的理由写在 <code>struct virtproc_info</code> 的字段注释里：</p>
+<blockquote>
+<p>@tx_lock:	protects svq and sbufs, to allow concurrent senders.<br>		sending a message might require waking up a dozing remote<br>		processor, which involves sleeping, hence the mutex.</p>
+</blockquote>
+<p>（中文：<code>@tx_lock</code> 保护 svq 与 sbufs，以允许多个发送者并发。发送一条消息可能需要唤醒一个在打瞌睡的远程处理器，而那涉及睡眠，所以用互斥锁。）</p>
+<p>“唤醒打瞌睡的远端”就是门铃。这句话顺带解释了为什么不用 spinlock：<strong>临界区里可能睡眠</strong>（远端在低功耗态时，mailbox 发送会阻塞）。</p>
+<h3 id="十一步：从-rpmsg-send-到门铃"><a href="#十一步：从-rpmsg-send-到门铃" class="headerlink" title="十一步：从 rpmsg_send() 到门铃"></a>十一步：从 <code>rpmsg_send()</code> 到门铃</h3><p>现在把主路径完整走一遍。</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-seq-send-steps.svg"></div>
+
+<p><code>rpmsg_send_offchannel_raw()</code> 的步骤是 11 个：</p>
+<table>
+<thead>
+<tr>
+<th>步</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>src&#x2F;dst 任一为 <code>RPMSG_ADDR_ANY</code> → <code>-EINVAL</code>（广播不允许）</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>len &gt; vrp-&gt;buf_size - sizeof(struct rpmsg_hdr)</code>（即 &gt; 496）→ <code>-EMSGSIZE</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>msg = get_a_tx_buf(vrp)</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>!msg &amp;&amp; !wait</code> → <code>-ENOMEM</code>（<strong>trysend 在这里分叉</strong>）</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>wait_event_interruptible_timeout(vrp-&gt;sendq, (msg = get_a_tx_buf(vrp)), msecs_to_jiffies(15000))</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>超时 → <code>dev_err(&quot;timeout waiting for a tx buffer\n&quot;)</code> → 返回 <code>-ERESTARTSYS</code></td>
+</tr>
+<tr>
+<td>7  填 <code>rpmsg_hdr{len, flags=0, src, dst, reserved=0}</code> + <code>memcpy(msg-&gt;data, data, len)</code></td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>rpmsg_sg_init(&amp;sg, msg, sizeof(*msg) + len)</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>tx_lock</code> 内 <code>virtqueue_add_outbuf(vrp-&gt;svq, &amp;sg, 1, msg, GFP_KERNEL)</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>virtqueue_kick(vrp-&gt;svq)</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>tx_lock</code> 解锁</td>
+</tr>
+</tbody></table>
+<p>两处值得停下来。</p>
+<p><strong>第 9 步的失败分支是全文件最著名的欠账</strong>。<code>virtqueue_add_outbuf()</code> 失败时，这块缓冲既不回收也不重试，直接 <code>goto out</code> 返回错误码：</p>
+<blockquote>
+<p>need to reclaim the buffer here, otherwise it’s lost (memory won’t leak, but rpmsg won’t use it again for TX). this will wait for a buffer management overhaul.</p>
+</blockquote>
+<p>（中文：这里需要回收缓冲，否则它就丢了（内存不会泄漏，但 rpmsg 不会再把它用于 TX）。这有待缓冲管理的全面翻修。）</p>
+<p>注意措辞的精确性：<strong>内存不会泄漏</strong>（它还在 DMA 池里），但它会<strong>永久退出 TX 轮转</strong>。256 块发送缓冲，每失败一次少一块，15 秒超时之后等待者才会发现”怎么越来越慢”。</p>
+<p><strong>第 8 步的 <code>rpmsg_sg_init()</code> 是两个世界的缝合处</strong>：它检查 <code>is_vmalloc_addr()</code>，是则 <code>sg_init_table(sg, 1)</code> 后用 <code>vmalloc_to_page()</code> 取该地址所在的那个页填<strong>一个</strong> sg 项（<code>sg_set_page</code>，偏移取 <code>offset_in_page</code>），否则 <code>sg_init_one()</code>。rpmsg 自己只用 <code>dma_alloc_coherent()</code> 的线性地址，走的是简单分支；这个函数存在的意义是给后端留活口——它的注释说 “An internal function filling scatterlist according to virtual address location (in vmalloc or in kernel)”。</p>
+<h3 id="15-秒：一个被注释”自首”的魔法数"><a href="#15-秒：一个被注释”自首”的魔法数" class="headerlink" title="15 秒：一个被注释”自首”的魔法数"></a>15 秒：一个被注释”自首”的魔法数</h3><p>第 4 步与第 5 步之间的分叉，就是”try”语义的全部实现——<strong>一个 <code>bool wait</code> 参数</strong>。阻塞版在这个分支上等的是 <code>vrp-&gt;sendq</code>，超时 15 秒。这两段注释值得整段引用，因为它们是内核里少见的”承认自己随便挑了个数”的自白。</p>
+<p>函数头注释：</p>
+<blockquote>
+<p>If @wait is true, the caller will be blocked until either a TX buffer is available, or 15 seconds elapses (we don’t want callers to sleep indefinitely due to misbehaving remote processors), and in that case -ERESTARTSYS is returned. The number ‘15’ itself was picked arbitrarily; there’s little point in asking drivers to provide a timeout value themselves.</p>
+</blockquote>
+<p>（中文：若 <code>@wait</code> 为真，调用者会一直阻塞，直到有 TX 缓冲可用，或者 15 秒过去（我们不希望调用者因为远程处理器行为不端而无限期睡下去），后者返回 <code>-ERESTARTSYS</code>。数字”15”本身是随便挑的；让驱动自己提供超时值没什么意义。）</p>
+<p>函数体内等待点上方又补了一段：</p>
+<blockquote>
+<p>sleep until a free buffer is available or 15 secs elapse. the timeout period is not configurable because there’s little point in asking drivers to specify that. if later this happens to be required, it’d be easy to add.</p>
+</blockquote>
+<p>（中文：一直睡到有空闲缓冲可用，或 15 秒过去。超时时间不可配置，因为让驱动来指定它没什么意义。如果以后真需要，加起来也容易。）</p>
+<p>两个细节必须讲准：</p>
+<ol>
+<li><strong>返回值是 <code>-ERESTARTSYS</code>，不是 <code>-ETIMEDOUT</code></strong>。<code>wait_event_interruptible_timeout()</code> 返回 0 表示超时、负值表示被信号打断，而这里把”超时”也映射成 <code>-ERESTARTSYS</code>，让 VFS 层把它翻译成”请重启该系统调用”——<strong>信号语义得以穿透</strong>，用户态的 Ctrl-C 能打断一个卡在 rpmsg 上的 <code>write()</code>。<code>Documentation/staging/rpmsg.rst:83-84</code> 也照抄了这个语义（”When the latter happens, -ERESTARTSYS is returned.”）。把”超时”伪装成”被打断”，代价是调用者无法区分”远端死了”与”我被信号打断了”，收益是永远不会有一个不可中断的 D 状态进程挂在 rpmsg 上。</li>
+<li><strong>为什么超时不可配置</strong>：注释给的答案是”让驱动指定超时没什么意义”。这背后是一个 API 设计判断。rpmsg 的客户端驱动不应该关心传输层有多少缓冲；一旦让每个驱动填超时，就等于把”我大概要多快拿到缓冲”这个传输层知识泄漏给了客户端。</li>
+</ol>
+<h2 id="rpmsg-hdr：16-字节报文与”每设备”字节序"><a href="#rpmsg-hdr：16-字节报文与”每设备”字节序" class="headerlink" title="rpmsg_hdr：16 字节报文与”每设备”字节序"></a><code>rpmsg_hdr</code>：16 字节报文与”每设备”字节序</h2><h3 id="布局：16-字节、-packed、零填充"><a href="#布局：16-字节、-packed、零填充" class="headerlink" title="布局：16 字节、__packed、零填充"></a>布局：16 字节、<code>__packed</code>、零填充</h3><p>报文头定义在 <code>virtio_rpmsg_bus.c</code>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_hdr</span> &#123;</span></span><br><span class="line">	__rpmsg32 src;        <span class="comment">/* +0   源地址 */</span></span><br><span class="line">	__rpmsg32 dst;        <span class="comment">/* +4   目的地址 */</span></span><br><span class="line">	__rpmsg32 reserved;   <span class="comment">/* +8   保留 */</span></span><br><span class="line">	__rpmsg16 len;        <span class="comment">/* +12  载荷字节数 */</span></span><br><span class="line">	__rpmsg16 flags;      <span class="comment">/* +14  标志 */</span></span><br><span class="line">	u8 data[];            <span class="comment">/* +16  载荷 */</span></span><br><span class="line">&#125; __packed;</span><br></pre></td></tr></table></figure>
+
+<p>四个要点：</p>
+<ol>
+<li><p><strong>恰好 16 字节</strong>（4+4+4+2+2），<code>__packed</code> 消除尾部 padding。文件头注释说 “Each buffer will have 16 bytes for the msg header and 496 bytes for the payload”，512 减 16 等于 496，就是 MTU 的来历，<code>virtio_rpmsg_get_mtu()</code> 的返回值原样写出来：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">return</span> vch-&gt;vrp-&gt;buf_size - <span class="keyword">sizeof</span>(<span class="keyword">struct</span> rpmsg_hdr);</span><br></pre></td></tr></table></figure>
+</li>
+<li><p><strong><code>reserved</code> 是协议占位，不是编译器垫片</strong>。发送侧恒写 <code>msg-&gt;reserved = 0</code>，接收侧只在 debug 日志里打一下。</p>
+</li>
+<li><p><strong>载荷不追加 <code>&#39;\0&#39;</code></strong>。 <code>memcpy(msg-&gt;data, data, len)</code> 没有 <code>len+1</code>。整个 rpmsg 报文里 <code>&#39;\0&#39;</code> 只出现在两处”字符串字段”，而且都是<strong>调用方自己负责补齐</strong>：本端发 NS 时 <code>strscpy_pad(nsm.name, …, sizeof(nsm.name))</code>（<code>vrb:328</code>）；对端收 NS 时 <code>msg-&gt;name[RPMSG_NAME_SIZE - 1] = &#39;\0&#39;</code>。</p>
+</li>
+<li><p><strong><code>flags</code> 恒为 0</strong>。发送侧写 <code>msg-&gt;flags = 0</code>，接收侧读出来只用于 debug 日志，<strong>从不参与任何协议判断</strong>。这一点在讲流控时是关键证据。</p>
+</li>
+</ol>
+<p>此前说过”设备名即寻址四元组的文本化”，这里再补一句对应的：<strong>报文即寻址四元组的线格式化</strong>。<code>src</code>&#x2F;<code>dst</code> 两个 u32 加 <code>len</code> 一个 u16，就是 rpmsg 复用一条 vring 跑多个信道的全部代价。<code>bcabbccabf</code>（2012-02-08，”rpmsg: add virtio-based remote processor messaging bus”，Ohad Ben-Cohen）的提交说明把这件事说成了设计目标：</p>
+<blockquote>
+<p>The header of every message sent on the rpmsg bus contains src and dst addresses, which make it possible to multiplex several rpmsg channels on the same vring.</p>
+</blockquote>
+<p>（中文：rpmsg 总线上发送的每条消息的头部都包含 src 与 dst 地址，这使得在<strong>同一条 vring 上复用多个 rpmsg 信道</strong>成为可能。）</p>
+<h3 id="为什么-rpmsg-hdr-不在-include-linux-rpmsg-h"><a href="#为什么-rpmsg-hdr-不在-include-linux-rpmsg-h" class="headerlink" title="为什么 rpmsg_hdr 不在 include/linux/rpmsg.h"></a>为什么 <code>rpmsg_hdr</code> 不在 <code>include/linux/rpmsg.h</code></h3><p>这是本章最硬的一个架构证据。<code>rpmsg_hdr</code> 定义在 <code>drivers/rpmsg/virtio_rpmsg_bus.c</code> 里，<strong>一个后端的 .c 文件</strong>，不在任何头文件里，客户端驱动根本 include 不到它。</p>
+<p>这不是疏忽，是各自协议自己的格式。<strong>报文格式是传输的私有财产</strong>，rpmsg core 的 API 之所以只收 <code>(void *data, int len)</code> 而不收”报文对象”，就是为了把这一点制度化。</p>
+<h3 id="字节序：-bitwise-类型与”每设备”的选择"><a href="#字节序：-bitwise-类型与”每设备”的选择" class="headerlink" title="字节序：__bitwise 类型与”每设备”的选择"></a>字节序：<code>__bitwise</code> 类型与”每设备”的选择</h3><p>rpmsg 的字节序方案有三个层次，一层比一层有意思。</p>
+<p>第一层是类型：<code>__rpmsg16/32/64</code> 是 <code>__bitwise</code> 类型（<code>include/uapi/linux/rpmsg_types.h</code>），编译器会拒绝未经转换的赋值——这是 sparse 的静态检查，把”忘了转字节序”变成编译期告警。转换动作本身住在 <code>include/linux/rpmsg/byteorder.h</code>（章头缩写 <code>bo:</code>）：<code>__rpmsg16_to_cpu()</code>、<code>__cpu_to_rpmsg16()</code>、<code>__rpmsg32_to_cpu()</code> 这类 helper 全是拿 <code>bool little_endian</code> 打头的 inline 函数，函数体就是一个 if&#x2F;else 在 le&#x2F;be 之间二选一。</p>
+<p>第二层是”每设备”的选择：<code>rpmsg_device</code> 有一个 <code>bool little_endian</code> 字段（<code>include/linux/rpmsg.h</code>），在建信道时被赋成 <code>virtio_is_little_endian(vrp-&gt;vdev)</code>。转换函数都带一个 <code>struct rpmsg_device *rpdev</code> 参数：<code>cpu_to_rpmsg16(rpdev, val)</code>、<code>rpmsg32_to_cpu(rpdev, val)</code>。<strong>为什么是每设备而不是每架构</strong>？因为 rpmsg 的字节序跟着 virtio 走，而 virtio 的字节序由特性位 <code>VIRTIO_F_VERSION_1</code> 决定：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">bool</span> <span class="title function_">virtio_is_little_endian</span><span class="params">(<span class="keyword">struct</span> virtio_device *vdev)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="keyword">return</span> virtio_has_feature(vdev, VIRTIO_F_VERSION_1) ||</span><br><span class="line">		virtio_legacy_is_little_endian();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>同一颗 CPU 上可以同时有”legacy 大端”与”现代小端”两种 virtio 设备，所以选择必须挂在设备上。</p>
+<p>第三层是个容易误读的细节：<code>msg-&gt;flags = 0</code> 与 <code>msg-&gt;reserved = 0</code> <strong>不做字节序转换</strong>。这不是遗漏，0 没有字节序。把它读成”忘了转换”就是误读；把它读成”这对字段在端序问题上无所谓”才是对的。</p>
+<p>字节序这层是 2020 年才补上的：<code>111d108970</code>（2020-07-21，”rpmsg: virtio: add endianness conversions”）引入，<code>5f2f6b7db1</code>（2020-11-24，”rpmsg: virtio: Move from virtio to rpmsg byte conversion”）把转换从 virtio 的 helper 换成 rpmsg 自己的带 <code>rpdev</code> 的版本。<strong>2011 年的第一版代码假设了小端</strong>，九年（若从 2012 年合入算起是八年）后才有人认真处理大端远端——这是”先跑 OMAP4 再说”的典型代价。</p>
+<h2 id="接收：一次门铃，排水整条-vring"><a href="#接收：一次门铃，排水整条-vring" class="headerlink" title="接收：一次门铃，排水整条 vring"></a>接收：一次门铃，排水整条 vring</h2><p>接收路径是发送路径的镜像，但它有一个自己的特征：<strong>一次中断处理整条队列</strong>。</p>
+<p>入口是 <a href="#%E9%80%9A%E7%9F%A5%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%80%E5%8C%96%E6%88%90%E4%B8%80%E6%AC%A1%E9%97%A8%E9%93%83%E4%B8%AD%E6%96%AD">通知为什么退化成一次门铃中断</a> 讲过的门铃中断：厂商驱动 mailbox 回调 → <code>rproc_vq_interrupt(rproc, notifyid)</code> → <code>idr_find(&amp;rproc-&gt;notifyids, notifyid)</code> → <code>vring_interrupt(0, rvring-&gt;vq)</code>→ <code>vq-&gt;vq.callback(&amp;vq-&gt;vq)</code>。这个 callback 是谁？<code>rpmsg_probe()</code> 里那张队列名表：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">virtqueue_info</span> <span class="title">vqs_info</span>[] =</span> &#123;</span><br><span class="line">	&#123; <span class="string">&quot;input&quot;</span>, rpmsg_recv_done &#125;,</span><br><span class="line">	&#123; <span class="string">&quot;output&quot;</span>, rpmsg_xmit_done &#125;,</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p><code>rpmsg_recv_done()</code> 的逻辑只有三段：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">msg = virtqueue_get_buf(rvq, &amp;len);</span><br><span class="line">...</span><br><span class="line"><span class="keyword">while</span> (msg) &#123;</span><br><span class="line">	err = rpmsg_recv_single(vrp, dev, msg, len);</span><br><span class="line">	<span class="keyword">if</span> (err)</span><br><span class="line">		<span class="keyword">break</span>;</span><br><span class="line">	msgs_received++;</span><br><span class="line">	msg = virtqueue_get_buf(rvq, &amp;len);</span><br><span class="line">&#125;</span><br><span class="line">...</span><br><span class="line"><span class="keyword">if</span> (msgs_received)</span><br><span class="line">	virtqueue_kick(vrp-&gt;rvq);</span><br></pre></td></tr></table></figure>
+
+<p><strong>while 循环不是一开始就有的</strong>。<code>1aa7d6a5d0</code>（2013-04-15，”rpmsg: process <em>all</em> pending messages in rpmsg_recv_done”，Robert Tivy）的提交说明只有一句话，却点破了旧版的代价：</p>
+<blockquote>
+<p>Change virtqueue callback function rpmsg_recv_done() to process all available messages instead of just one message.</p>
+</blockquote>
+<p>（中文：把 virtqueue 回调函数 rpmsg_recv_done() 改成处理所有可用消息，而不是只处理一条。）</p>
+<p>旧版一次中断只处理一条消息，剩下的要等下一次中断——在高吞吐场景下这等于把中断开销放大 N 倍。TI 的工程师在实时场景里撞上了它。</p>
+<p><code>rpmsg_recv_single()</code> 是分发与归还的合体，五步：</p>
+<table>
+<thead>
+<tr>
+<th>步</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>little_endian = virtio_is_little_endian(vrp-&gt;vdev)</code>；<code>msg_len = __rpmsg16_to_cpu(little_endian, msg-&gt;len)</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>长度消毒：&#96;len &gt; buf_size</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>endpoints_lock</code> 内 <code>idr_find(dst)</code>，命中则 <code>kref_get</code>，放锁</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>cb_lock</code> 内 <code>if (ept-&gt;cb) ept-&gt;cb(...)</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>rpmsg_sg_init(&amp;sg, msg, vrp-&gt;buf_size)</code>；<code>virtqueue_add_inbuf(vrp-&gt;rvq, &amp;sg, 1, msg, …)</code></td>
+</tr>
+</tbody></table>
+<p>两个要点。</p>
+<p><strong>第 2 步的消毒之所以”trivial”，是因为缓冲是定长的</strong>。注释：</p>
+<blockquote>
+<p>We currently use fixed-sized buffers, so trivially sanitize the reported payload length.</p>
+</blockquote>
+<p>（中文：我们现在用定长缓冲，所以可以很简单地消毒上报的载荷长度。）</p>
+<p>这是 (缓冲池：512 块 512 字节是怎么算出来的)[#缓冲池：512 块 512 字节是怎么算出来的] 的那个”512 是纯驱动决定”的另一半收益：<strong>定长缓冲让长度字段的可信区间变成静态可判定</strong>。远端报一个 <code>len = 0xFFFF</code> 的恶意&#x2F;坏损报文，会被拦下，不会有任何越界。这一步是 <code>9648224e56</code>（2012-02-28，”rpmsg: validate incoming message length before propagating”）补的——也是早期教训：第一版直接把 <code>msg-&gt;len</code> 交给回调。</p>
+<p><strong>第 5 步归还的是整个 512 字节，不是实际包长</strong>（<code>vrp-&gt;buf_size</code>）。而且它发生在<strong>回调返回之后</strong>。这两点合起来的推论是：<strong>驱动回调里拿到的 <code>data</code> 指针只在回调生命周期内有效</strong>，回调一返回，这块内存就重新进入 rvq 的轮转，远端随时可以往里写新数据。想把数据留下来就必须自己拷。这是写 rpmsg 客户端驱动最容易踩的坑，也是 rpmsg 敢于自称”零分配稳态”的代价。</p>
+<p>第 3 步查不到收件人时：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">&#125; <span class="keyword">else</span></span><br><span class="line">	dev_warn_ratelimited(dev, <span class="string">&quot;msg received with no recipient\n&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<p>缓冲<strong>仍然被归还</strong>，不丢环。这条 <code>dev_warn_ratelimited</code> 是排查”远端发到一个没人听的地址”的第一线索。</p>
+<p>最后 <code>rpmsg_recv_done()</code> 末尾那次 <code>virtqueue_kick(vrp-&gt;rvq)</code> 值得单独说：它的注释是 “tell the remote processor we added another available rx buffer”。<strong>这是回收通知</strong>，主机把缓冲还回来了，远端可以继续发。注意这里用的是完整 <code>kick</code>（含 <code>kick_prepare</code>），也就是说 event_idx 通知抑制在接收方向同样生效：远端可以告诉主机”别每还一块就敲一次门”。</p>
+<hr>
+<h2 id="名字服务：把一条报文物化成一个-device"><a href="#名字服务：把一条报文物化成一个-device" class="headerlink" title="名字服务：把一条报文物化成一个 device"></a>名字服务：把一条报文物化成一个 <code>device</code></h2><h3 id="40-字节的报文，一个完整的设备模型事件"><a href="#40-字节的报文，一个完整的设备模型事件" class="headerlink" title="40 字节的报文，一个完整的设备模型事件"></a>40 字节的报文，一个完整的设备模型事件</h3><p><code>struct rpmsg_ns_msg</code>（<code>ns.h:23-27</code>）只有 40 字节：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_ns_msg</span> &#123;</span></span><br><span class="line">	<span class="type">char</span> name[RPMSG_NAME_SIZE];</span><br><span class="line">	__rpmsg32 addr;</span><br><span class="line">	__rpmsg32 flags;</span><br><span class="line">&#125; __packed;</span><br></pre></td></tr></table></figure>
+<p>它的头注释把这个机制的野心说得很清楚：</p>
+<blockquote>
+<p>This message is sent across to publish a new service, or announce about its removal. When we receive these messages, an appropriate rpmsg channel (i.e device) is created&#x2F;destroyed. In turn, the -&gt;probe() or -&gt;remove() handler of the appropriate rpmsg driver will be invoked (if&#x2F;as-soon-as one is registered).</p>
+</blockquote>
+<p>（中文：这条消息被跨核发送，用来发布一个新服务，或通告它的移除。当我们收到这些消息时，一条相应的 rpmsg 信道（即设备）被创建&#x2F;销毁。随之，相应 rpmsg 驱动的 -&gt;probe() 或 -&gt;remove() 处理函数会被调用（如果&#x2F;一旦有已注册的话）。）</p>
+<p>flags 只有两个值：<code>RPMSG_NS_CREATE = 0</code>、<code>RPMSG_NS_DESTROY = 1</code>。</p>
+<p>接收侧的完整链路：</p>
+<div align=center><img src="/images/原理及实现/Kernel/Linux-RPMsg框架分析与实践/linux-rpmsg-flow-ns.svg"></div>
+
+<p><code>rpmsg_ns_cb()</code> 只有 42 行：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">rpmsg_ns_cb</span><span class="params">(<span class="keyword">struct</span> rpmsg_device *rpdev, <span class="type">void</span> *data, <span class="type">int</span> len,</span></span><br><span class="line"><span class="params">		       <span class="type">void</span> *priv, u32 src)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_ns_msg</span> *<span class="title">msg</span> =</span> data;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_device</span> *<span class="title">newch</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">rpmsg_channel_info</span> <span class="title">chinfo</span>;</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">device</span> *<span class="title">dev</span> =</span> rpdev-&gt;dev.parent;</span><br><span class="line">	<span class="type">int</span> ret;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (len != <span class="keyword">sizeof</span>(*msg)) &#123;</span><br><span class="line">		dev_err(dev, <span class="string">&quot;malformed ns msg (%d)\n&quot;</span>, len);</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">/* don&#x27;t trust the remote processor for null terminating the name */</span></span><br><span class="line">	msg-&gt;name[RPMSG_NAME_SIZE - <span class="number">1</span>] = <span class="string">&#x27;\0&#x27;</span>;</span><br><span class="line"></span><br><span class="line">	strscpy_pad(chinfo.name, msg-&gt;name, <span class="keyword">sizeof</span>(chinfo.name));</span><br><span class="line">	chinfo.src = RPMSG_ADDR_ANY;</span><br><span class="line">	chinfo.dst = rpmsg32_to_cpu(rpdev, msg-&gt;addr);</span><br><span class="line"></span><br><span class="line">	dev_info(dev, <span class="string">&quot;%sing channel %s addr 0x%x\n&quot;</span>,</span><br><span class="line">		 rpmsg32_to_cpu(rpdev, msg-&gt;flags) &amp; RPMSG_NS_DESTROY ?</span><br><span class="line">		 <span class="string">&quot;destroy&quot;</span> : <span class="string">&quot;creat&quot;</span>, msg-&gt;name, chinfo.dst);</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (rpmsg32_to_cpu(rpdev, msg-&gt;flags) &amp; RPMSG_NS_DESTROY) &#123;</span><br><span class="line">		ret = rpmsg_release_channel(rpdev, &amp;chinfo);</span><br><span class="line">		<span class="keyword">if</span> (ret)</span><br><span class="line">			dev_err(dev, <span class="string">&quot;rpmsg_destroy_channel failed: %d\n&quot;</span>, ret);</span><br><span class="line">	&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">		newch = rpmsg_create_channel(rpdev, &amp;chinfo);</span><br><span class="line">		<span class="keyword">if</span> (!newch)</span><br><span class="line">			dev_err(dev, <span class="string">&quot;rpmsg_create_channel failed\n&quot;</span>);</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>有三处值得逐字读的防御：</p>
+<ol>
+<li><p><code>if (len != sizeof(*msg))</code> → <code>-EINVAL</code>：长度必须恰好 40 字节，多一位都不要。</p>
+</li>
+<li><p>注释：</p>
+<blockquote>
+<p>don’t trust the remote processor for null terminating the name</p>
+</blockquote>
+<p>（中文：不要相信远程处理器会对名字做 null 结尾。）</p>
+<p>于是 <code>msg-&gt;name[RPMSG_NAME_SIZE - 1] = &#39;\0&#39;</code>，<strong>本端自己补上终止符</strong>，随后的 <code>dev_info(&quot;%sing channel %s…&quot;)</code>才不会打印越界。这条注释是整个 rpmsg 对远端态度的缩影：<strong>对面是一个跑着未经审计固件的设备，它发来的每一个字节都不可信</strong>。</p>
+</li>
+<li><p><code>chinfo.src = RPMSG_ADDR_ANY</code> ：<strong>新信道先不给本地地址</strong>。它要 <code>rpmsg_dev_probe()</code> 在匹配到驱动之后，由 <code>rpmsg_create_ept()</code> 动态分配，再回写 <code>rpdev-&gt;src</code>。这条链上”地址”出现两次、语义不同。NS 报文里的 <code>addr</code> 是<strong>远端</strong>的地址（<code>chinfo.dst</code>），而 <code>src</code> 永远是本地事后分配的。</p>
+</li>
+</ol>
+<p>去重逻辑在 <code>__rpmsg_create_channel()</code> 的第一步：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* make sure a similar channel doesn&#x27;t already exist */</span></span><br><span class="line">tmp = rpmsg_find_device(dev, chinfo);</span><br><span class="line"><span class="keyword">if</span> (tmp) &#123;</span><br><span class="line">	put_device(tmp);</span><br><span class="line">	dev_err(dev, <span class="string">&quot;channel %s:%x:%x already exist\n&quot;</span>, ...);</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>远端重复 announce 同一个服务是正常现象（固件重启、多次广播），这里用 <code>rpmsg_find_device()</code>（<code>rpmsg_core.c</code>，<code>device_find_child</code> + <code>rpmsg_device_match</code>）按三元组查重，命中就丢弃报文，<strong>设备模型的存在本身就是去重的容器</strong>。</p>
+<h3 id="NS-自己也是总线上的一个设备"><a href="#NS-自己也是总线上的一个设备" class="headerlink" title="NS 自己也是总线上的一个设备"></a>NS 自己也是总线上的一个设备</h3><p>本端要收到这条报文，前提是有人把端点绑在地址 53 上。做这件事的是 <code>rpmsg_ns</code> 驱动，而它自己<strong>就是一个 rpmsg 客户端驱动</strong>：</p>
+<ul>
+<li><p><code>rpmsg_probe()</code> 末尾若协商到 <code>VIRTIO_RPMSG_F_NS</code> 特性位（值为 0），就构造一个裸 <code>rpmsg_device</code> 并调 <code>rpmsg_ns_register_device()</code>：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">rpmsg_ns_register_device</span><span class="params">(<span class="keyword">struct</span> rpmsg_device *rpdev)</span></span><br><span class="line">&#123;</span><br><span class="line">	rpdev-&gt;src = RPMSG_NS_ADDR;</span><br><span class="line">	rpdev-&gt;dst = RPMSG_NS_ADDR;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> rpmsg_register_device_override(rpdev, <span class="string">&quot;rpmsg_ns&quot;</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><strong>强制 <code>src = dst = 53</code>，并把信道名改写成 <code>&quot;rpmsg_ns&quot;</code></strong>。</p>
+</li>
+<li><p><code>rpmsg_ns_driver</code>没有 id_table，靠 override 匹配；它的 <code>probe</code> 建一个固定地址 53 的端点，回调是 <code>rpmsg_ns_cb</code>，写回 <code>rpdev-&gt;ept</code>。</p>
+</li>
+</ul>
+<p><strong>名字服务不是总线的特判逻辑，而是总线上最早的乘客之一</strong>。此前说过”rpmsg 把发现服务做成了普通设备模型事件”，机制就在这里，分发 <code>dst=53</code> 的报文不需要任何特殊代码，<code>idr_find(53)</code> 自然命中 NS 端点。</p>
+<p>反方向（本端对外暴露服务）由 <code>virtio_rpmsg_announce_create()</code> 完成，它构造同样的 40 字节报文，用 <code>rpmsg_sendto(rpdev-&gt;ept, &amp;nsm, sizeof(nsm), RPMSG_NS_ADDR)</code> 发出。销毁方向 <code>announce_destroy()</code> 结构完全对称，flags 换成 <code>RPMSG_NS_DESTROY</code>。</p>
+<h2 id="用户态的三条出口"><a href="#用户态的三条出口" class="headerlink" title="用户态的三条出口"></a>用户态的三条出口</h2><h3 id="dev-rpmsg-ctrlN-与-dev-rpmsgN：控制面与数据面"><a href="#dev-rpmsg-ctrlN-与-dev-rpmsgN：控制面与数据面" class="headerlink" title="/dev/rpmsg_ctrlN 与 /dev/rpmsgN：控制面与数据面"></a><code>/dev/rpmsg_ctrlN</code> 与 <code>/dev/rpmsgN</code>：控制面与数据面</h3><p><code>/dev/rpmsg_ctrlN</code> 由 <code>&quot;rpmsg_ctrl&quot;</code> 驱动 probe 出来。它的 ioctl 三个命令：</p>
+<table>
+<thead>
+<tr>
+<th>ioctl</th>
+<th>动作</th>
+<th>是否建信道</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>RPMSG_CREATE_EPT_IOCTL</code></td>
+<td><code>rpmsg_chrdev_eptdev_create()</code> → <code>/dev/rpmsgN</code></td>
+<td>否，只把 <code>/dev/rpmsgN</code> 挂到该 ctrldev 名下（端点要等 <code>open()</code> 才建）</td>
+</tr>
+<tr>
+<td><code>RPMSG_CREATE_DEV_IOCTL</code></td>
+<td><code>rpmsg_create_channel()</code></td>
+<td><strong>是</strong>，并可能向对端发 NS announce</td>
+</tr>
+<tr>
+<td><code>RPMSG_RELEASE_DEV_IOCTL</code></td>
+<td><code>rpmsg_release_channel()</code></td>
+<td>拆信道</td>
+</tr>
+</tbody></table>
+<p>后两个 ioctl 是 2022 年才加的：<code>8109517b394e</code>（2022-03-13，”rpmsg: ctrl: Introduce new RPMSG_CREATE&#x2F;RELEASE_DEV_IOCTL controls”，Arnaud Pouliquen）的提交说明：</p>
+<blockquote>
+<p>The RPMSG_CREATE_DEV_IOCTL Ioctl can be used to instantiate a local rpmsg device. Depending on the back-end implementation, the associated rpmsg driver is probed and a NS announcement can be sent to the remote processor.</p>
+<p>The RPMSG_RELEASE_DEV_IOCTL allows the user application to release a rpmsg device created either by the remote processor or with the RPMSG_CREATE_DEV_IOCTL call.</p>
+</blockquote>
+<p>（中文：RPMSG_CREATE_DEV_IOCTL 可用来实例化一个本地 rpmsg 设备。取决于后端实现，相应的 rpmsg 驱动会被 probe，并且可以向远程处理器发送 NS 通告。RPMSG_RELEASE_DEV_IOCTL 允许用户应用释放一个由远程处理器创建、或由 RPMSG_CREATE_DEV_IOCTL 调用创建的 rpmsg 设备。）</p>
+<p>注意它把<strong>用户态</strong>提升成了与远端对等的”服务宣告方”。在此之前，只有远端能通过 NS 建信道。</p>
+<p><code>/dev/rpmsgN</code> 由 <code>rpmsg_chrdev</code> 驱动管理（<code>id_table</code> 是 <code>&quot;rpmsg-raw&quot;</code> 与 <code>&quot;rpmsg_chrdev&quot;</code> 两个名字）。它的两条入口：</p>
+<ul>
+<li><strong>远端宣告 “rpmsg-raw” 服务</strong> → NS → <code>rpmsg_chrdev_probe()</code>，直接复用 <code>rpdev-&gt;ept</code> 作为 <code>default_ept</code>，并把 <code>priv</code> 指回 eptdev——<strong>用户态什么都不用配，open 即用</strong>。</li>
+<li><strong>用户态 ioctl <code>RPMSG_CREATE_EPT_IOCTL</code></strong> → <code>rpmsg_chrdev_eptdev_create()</code>→ 现场建端点，<code>default_ept</code> 为空，<code>open()</code> 时才建。</li>
+</ul>
+<p>它的 file_operations 把三种语义直接投影成了 POSIX 语义：</p>
+<ul>
+<li><code>read_iter</code>：空队列时 <code>wait_event_interruptible(readq, …)</code>，<code>O_NONBLOCK</code> → <code>-EAGAIN</code>，等待中端点被拆 → <code>-EPIPE</code>。</li>
+<li><code>write_iter</code>：<code>O_NONBLOCK ? rpmsg_trysendto() : rpmsg_sendto()</code>。<strong>注意 <code>-ENOMEM</code> 在非阻塞分支会被折算成 <code>-EAGAIN</code></strong>（<code>cbf58250b3</code>，2022-03-13，”rpmsg: char: treat rpmsg_trysend() ENOMEM as EAGAIN”），内核内部的 <code>-ENOMEM</code> 语义是”内存不够”，对用户态来说”对端忙”才是真相，<code>-EAGAIN</code> 才是可重试的信号。这个折算<strong>只发生在 <code>write_iter</code> 的 <code>O_NONBLOCK</code> 分支</strong>，没有统一折算层：<code>read_iter</code> 的 <code>-EAGAIN</code> 是 <code>O_NONBLOCK</code> 时队列空就直接返回，与 <code>-ENOMEM</code> 无关。</li>
+<li><code>poll</code>：<code>EPOLLIN</code>（队列非空）| <code>EPOLLPRI</code>（远端流控状态更新）| <code>rpmsg_poll()</code> 的 <code>EPOLLOUT</code>。</li>
+<li><code>ioctl</code>：<code>RPMSG_GET_OUTGOING_FLOWCONTROL</code>、<code>RPMSG_SET_INCOMING_FLOWCONTROL</code>（转 <code>rpmsg_set_flow_control</code>，<strong>virtio 上必然 <code>-EOPNOTSUPP</code></strong>）、<code>RPMSG_DESTROY_EPT_IOCTL</code>（<code>default_ept</code> 拒绝销毁）。</li>
+</ul>
+<h1 id="收束：rpmsg-到底是什么"><a href="#收束：rpmsg-到底是什么" class="headerlink" title="收束：rpmsg 到底是什么"></a>收束：rpmsg 到底是什么</h1><p>收拢成一句话：<strong>rpmsg 用”32 位地址 + 32 字节名字”在两个操作系统之间搭了一个面向驱动的消息总线；寻址靠 <code>idr</code> 的区间语义、分发靠 <code>idr_find(dst)</code>、并发靠两把锁与一个 kref、复用靠 16 字节报文头、发现靠地址 53 上一个普通客户端驱动。</strong></p>
+<p>这十年间它把三件事做到了极致的”薄”：</p>
+<ol>
+<li><strong>core 薄</strong>：<code>rpmsg_send()</code> 三行转发；两张 ops 表把传输差异全部压给后端，契约薄到允许一个完全不发通告的后端存在。</li>
+<li><strong>后端薄</strong>：virtio 后端的全部工作浓缩为 11 步，缓冲池一个 <code>dma_alloc_coherent()</code>、分配器 21 行、回收靠发送者顺手做。</li>
+<li><strong>客户端驱动薄</strong>：一个 rpmsg 客户端驱动通常只有 probe&#x2F;remove&#x2F;callback 三个函数。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/mailbox/" rel="tag"># mailbox</a>
+              <a href="/tags/remoteproc/" rel="tag"># remoteproc</a>
+              <a href="/tags/AMP/" rel="tag"># AMP</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/" rel="prev" title="T153 - A7裸核coredump">
+                  <i class="fa fa-angle-left"></i> T153 - A7裸核coredump
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/" rel="next" title="Linux 内核 printk 调试">
+                  Linux 内核 printk 调试 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

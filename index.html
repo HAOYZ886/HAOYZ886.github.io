@@ -169,7 +169,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">67</span>
+          <span class="site-state-item-count">90</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -180,7 +180,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">70</span>
+        <span class="site-state-item-count">89</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -229,7 +229,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/03/23/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-hwspinlock%E6%A1%86%E6%9E%B6%E8%A7%A3%E6%9E%90/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -247,7 +247,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/03/23/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-hwspinlock%E6%A1%86%E6%9E%B6%E8%A7%A3%E6%9E%90/" class="post-title-link" itemprop="url">Linux - hwspinlock框架解析</a>
+          <a href="/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/" class="post-title-link" itemprop="url">Linux - 深入分析：Waker同步唤醒Wakee，但因DELAYED_DEQUEUE被迁移到别的CPU运行</a>
         </h2>
 
         <div class="post-meta-container">
@@ -258,7 +258,7 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-03-23 00:00:00" itemprop="dateCreated datePublished" datetime="2026-03-23T00:00:00+08:00">2026-03-23</time>
+      <time title="Created: 2026-12-07 00:00:00" itemprop="dateCreated datePublished" datetime="2026-12-07T00:00:00+08:00">2026-12-07</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -277,14 +277,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.9k</span>
+      <span>8.6k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>7 mins.</span>
+      <span>31 mins.</span>
     </span>
 </div>
 
@@ -295,11 +295,15 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>hwspinlock 名为硬件自旋锁。已知互斥锁的持有单位是进程&#x2F;线程，自旋锁的持有单位是 CPU 的 Core ，它们统一特征是都在同一个操作系统内跑的。而硬件自旋锁的持有单位是跑不同操作系统&#x2F;裸机的 CPUs 。需要硬件自旋锁的原因也很简单，就是保证共享资源的数据一致性，只不过范围更广，在不同操作系统&#x2F;裸机的 CPUs 的范围内。总得来说，硬件自旋锁是一个跨系统的硬件同步机制。</p>
-<p>一个简单的实例就是 ARM64 A55 跑 Linux ，另一个 Risc-V E907 跑 FreeRTOS ，它们之间需要一个共享内存进行数据共享，这就需要确认一个临界区来保证该共享内存的数据一致性。 </p>
+          <h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">[RFC PATCH V2 1/3] sched/fair: Fixup-wake_up_sync-vs-DELAYED_DEQUEUE</span><br><span class="line"></span><br><span class="line">Delayed dequeued feature keeps a sleeping task enqueued until its</span><br><span class="line">lag has elapsed. As a result, it stays also visible in rq-&gt;nr_running.</span><br><span class="line">So when in wake_affine_idle(), we should use the real running-tasks</span><br><span class="line">in rq to check whether we should place the wake-up task to</span><br><span class="line">current cpu.</span><br><span class="line">On the other hand, add a helper function to return the nr-delayed.</span><br><span class="line"></span><br><span class="line">Fixes: 152e11f6df29 (&quot;sched/fair: Implement delayed dequeue&quot;)</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>完整信息在本仓库的 thread.md</p>
+</blockquote>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/03/23/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-hwspinlock%E6%A1%86%E6%9E%B6%E8%A7%A3%E6%9E%90/#more" rel="contents">
+              <a class="btn" href="/2026/12/07/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%EF%BC%9AWaker%E5%90%8C%E6%AD%A5%E5%94%A4%E9%86%92Wakee%EF%BC%8C%E4%BD%86%E5%9B%A0DELAYED_DEQUEUE%E8%A2%AB%E8%BF%81%E7%A7%BB%E5%88%B0%E5%88%AB%E7%9A%84CPU%E8%BF%90%E8%A1%8C/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -330,7 +334,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/03/16/Skill/debug/Linux%E5%86%85%E6%A0%B8lockdep/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -348,7 +352,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/03/16/Skill/debug/Linux%E5%86%85%E6%A0%B8lockdep/" class="post-title-link" itemprop="url">Linux - Lockdep调试</a>
+          <a href="/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/" class="post-title-link" itemprop="url">T153 - 休眠唤醒调试</a>
         </h2>
 
         <div class="post-meta-container">
@@ -359,14 +363,14 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-03-16 00:00:00" itemprop="dateCreated datePublished" datetime="2026-03-16T00:00:00+08:00">2026-03-16</time>
+      <time title="Created: 2026-11-27 00:00:00" itemprop="dateCreated datePublished" datetime="2026-11-27T00:00:00+08:00">2026-11-27</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-03-17 00:00:00" itemprop="dateModified" datetime="2026-03-17T00:00:00+08:00">2026-03-17</time>
+      <time title="Modified: 2026-12-14 21:17:05" itemprop="dateModified" datetime="2026-12-14T21:17:05+08:00">2026-12-14</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -374,7 +378,7 @@
       </span>
       <span class="post-meta-item-text">In</span>
         <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/Skill/" itemprop="url" rel="index"><span itemprop="name">Skill</span></a>
+          <a href="/categories/%E8%B0%83%E8%AF%95/" itemprop="url" rel="index"><span itemprop="name">调试</span></a>
         </span>
     </span>
 
@@ -385,14 +389,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>4.1k</span>
+      <span>625</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>15 mins.</span>
+      <span>2 mins.</span>
     </span>
 </div>
 
@@ -403,13 +407,10 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>死锁检测 Lockdep 是 Linux 的 DEBUG 功能之一。死锁一般分为 ABBA 死锁和递归死锁。</p>
-<p>开启死锁检测后，当出现或疑似出现死锁时，会发出对应的 DEBUG 信息，开发者可以以此信息分析并找到造成死锁的代码。</p>
-<h1 id="内核配置"><a href="#内核配置" class="headerlink" title="内核配置"></a>内核配置</h1><p>内核需要开启以下配置：</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">CONFIG_PROVE_LOCKING=y</span><br><span class="line">CONFIG_DEBUG_LOCKDEP=y</span><br><span class="line">CONFIG_LOCK_STAT=y</span><br></pre></td></tr></table></figure>
+          <h2 id="硬件前提"><a href="#硬件前提" class="headerlink" title="硬件前提"></a>硬件前提</h2><p>原本使用外置 RTC 的 INT 作为唤醒源，但发现未连接到 SoC 。唤醒改用 T153 内置 RTC（rtc-v201）作为 rtc1 的 ALARM0。BSP 驱动已自带 wakeup 支持，不需要改驱动。</p>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/03/16/Skill/debug/Linux%E5%86%85%E6%A0%B8lockdep/#more" rel="contents">
+              <a class="btn" href="/2026/11/27/%E8%B0%83%E8%AF%95/allwinner/T153%20%E4%BC%91%E7%9C%A0%E5%94%A4%E9%86%92%E8%B0%83%E8%AF%95/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -440,7 +441,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/03/08/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90RCU%E5%8E%9F%E7%90%86%E4%BB%A5%E5%8F%8A%E5%BA%94%E7%94%A8/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/11/16/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%E5%9B%A0%E4%B8%80%E6%AC%A1%E9%87%8D%E6%9E%84%E5%BC%95%E8%B5%B7%E7%9A%84%E8%B0%83%E5%BA%A6%E5%99%A8%E5%94%A4%E9%86%92%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%8F%90%E4%BA%A4/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -458,7 +459,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/03/08/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90RCU%E5%8E%9F%E7%90%86%E4%BB%A5%E5%8F%8A%E5%BA%94%E7%94%A8/" class="post-title-link" itemprop="url">Linux - 深入分析RCU原理以及应用</a>
+          <a href="/2026/11/16/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%E5%9B%A0%E4%B8%80%E6%AC%A1%E9%87%8D%E6%9E%84%E5%BC%95%E8%B5%B7%E7%9A%84%E8%B0%83%E5%BA%A6%E5%99%A8%E5%94%A4%E9%86%92%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%8F%90%E4%BA%A4/" class="post-title-link" itemprop="url">Linux - 深入分析因一次重构引起的调度器唤醒丢失的提交</a>
         </h2>
 
         <div class="post-meta-container">
@@ -469,14 +470,14 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-03-08 00:00:00" itemprop="dateCreated datePublished" datetime="2026-03-08T00:00:00+08:00">2026-03-08</time>
+      <time title="Created: 2026-11-16 00:00:00" itemprop="dateCreated datePublished" datetime="2026-11-16T00:00:00+08:00">2026-11-16</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-04-13 08:57:14" itemprop="dateModified" datetime="2026-04-13T08:57:14+08:00">2026-04-13</time>
+      <time title="Modified: 2026-11-19 00:00:00" itemprop="dateModified" datetime="2026-11-19T00:00:00+08:00">2026-11-19</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -495,14 +496,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.2k</span>
+      <span>16k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>4 mins.</span>
+      <span>57 mins.</span>
     </span>
 </div>
 
@@ -513,19 +514,12 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><p>建议按顺序学习：</p>
-<ul>
-<li>RCU 的基本原理：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/262464/">https://lwn.net/Articles/262464/</a></li>
-<li>分层 RCU 的原理：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/305782/">https://lwn.net/Articles/305782/</a></li>
-<li>RCU 的用法：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/263130/">https://lwn.net/Articles/263130/</a></li>
-<li>RCU 的用法难点：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/652156/">https://lwn.net/Articles/652156/</a></li>
-<li>RCU 的使用场景：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/573497/">https://lwn.net/Articles/573497/</a></li>
-<li>RCU 与内存屏障的联系：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/573497/">https://lwn.net/Articles/573497/</a></li>
-<li>RCU 在 Linux 内核的应用以及配置：<a target="_blank" rel="noopener" href="https://lwn.net/Articles/653326/">https://lwn.net/Articles/653326/</a></li>
-</ul>
+          <h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-12-10 ，Peter Zijlstra 在 Linux 内核主线合并了一个提交 704069649b5b (“sched&#x2F;core: Rework sched_class::wakeup_preempt() and rq_modified_*()”) 。</p>
+<p>随后，在 2026-02-12 ，Linux 邮件列表出现一封来自于 kernel test robot 的邮件（线程 Message-ID <code>202602122157.4e861298-lkp@intel.com</code>），以下是原文摘录：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">we found the kernel-selftests.kvm.hardware_disable_test failed consistently upon</span><br><span class="line">this commit but pass on parent. unfortunately, we didn&#x27;t find many useful</span><br><span class="line">information in dmesg. this report is just FYI what we observed in our tests.</span><br><span class="line"></span><br><span class="line">kernel test robot noticed &quot;kernel-selftests.kvm.hardware_disable_test.fail&quot; on:</span><br><span class="line"></span><br><span class="line">commit: 704069649b5bfb7bf1fe32c0281fe9036806a59a (&quot;sched/core: Rework sched_class::wakeup_preempt() and rq_modified_*()&quot;)</span><br><span class="line">https://git.kernel.org/cgit/linux/kernel/git/torvalds/linux.git master</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"># timeout set to 120</span><br><span class="line"># selftests: kvm: hardware_disable_test</span><br><span class="line"># Random seed: 0x6b8b4567</span><br><span class="line">#</span><br><span class="line">not ok 85 selftests: kvm: hardware_disable_test # TIMEOUT 120 seconds</span><br></pre></td></tr></table></figure>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/03/08/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90RCU%E5%8E%9F%E7%90%86%E4%BB%A5%E5%8F%8A%E5%BA%94%E7%94%A8/#more" rel="contents">
+              <a class="btn" href="/2026/11/16/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-%E6%B7%B1%E5%85%A5%E5%88%86%E6%9E%90%E5%9B%A0%E4%B8%80%E6%AC%A1%E9%87%8D%E6%9E%84%E5%BC%95%E8%B5%B7%E7%9A%84%E8%B0%83%E5%BA%A6%E5%99%A8%E5%94%A4%E9%86%92%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%8F%90%E4%BA%A4/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -556,7 +550,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/02/26/BUG/RCU_PREEMPT%E9%A5%A5%E9%A5%BF%E9%97%AE%E9%A2%98%E6%8E%92%E6%9F%A5/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/21/%E8%B0%83%E8%AF%95/allwinner/T153%20RS485%20GPIO%E6%B5%81%E6%8E%A7%E5%8E%8B%E5%8A%9B%E6%B5%8B%E8%AF%95/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -574,7 +568,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/02/26/BUG/RCU_PREEMPT%E9%A5%A5%E9%A5%BF%E9%97%AE%E9%A2%98%E6%8E%92%E6%9F%A5/" class="post-title-link" itemprop="url">RCU_PREEMPT 饥饿问题排查</a>
+          <a href="/2026/10/21/%E8%B0%83%E8%AF%95/allwinner/T153%20RS485%20GPIO%E6%B5%81%E6%8E%A7%E5%8E%8B%E5%8A%9B%E6%B5%8B%E8%AF%95/" class="post-title-link" itemprop="url">T153 - RS485 GPIO流控压力测试</a>
         </h2>
 
         <div class="post-meta-container">
@@ -585,7 +579,14 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-02-26 00:00:00" itemprop="dateCreated datePublished" datetime="2026-02-26T00:00:00+08:00">2026-02-26</time>
+      <time title="Created: 2026-10-21 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-21T00:00:00+08:00">2026-10-21</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:16:42" itemprop="dateModified" datetime="2026-12-14T21:16:42+08:00">2026-12-14</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -593,7 +594,7 @@
       </span>
       <span class="post-meta-item-text">In</span>
         <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/BUG/" itemprop="url" rel="index"><span itemprop="name">BUG</span></a>
+          <a href="/categories/%E8%B0%83%E8%AF%95/" itemprop="url" rel="index"><span itemprop="name">调试</span></a>
         </span>
     </span>
 
@@ -604,14 +605,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.2k</span>
+      <span>6.3k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>4 mins.</span>
+      <span>23 mins.</span>
     </span>
 </div>
 
@@ -622,10 +623,11 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>这是在工作过程中出现的问题，这里做个记录。</p>
+          <h1 id="GPIO流控代码实现"><a href="#GPIO流控代码实现" class="headerlink" title="GPIO流控代码实现"></a>GPIO流控代码实现</h1><h2 id="设备树节点描述"><a href="#设备树节点描述" class="headerlink" title="设备树节点描述"></a>设备树节点描述</h2><p>全志的 UART 驱动要求，如果使用 GPIO 流程，则必须开启 RS485 模式：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">&amp;uart2 &#123;</span><br><span class="line">	pinctrl-names = <span class="string">&quot;default&quot;</span>, <span class="string">&quot;sleep&quot;</span>;</span><br><span class="line">	pinctrl<span class="number">-0</span> = &lt;&amp;uart2_pins_active&gt;;</span><br><span class="line">	pinctrl<span class="number">-1</span> = &lt;&amp;uart2_pins_sleep&gt;;</span><br><span class="line">	sunxi,uart-rs485 = &lt;<span class="number">1</span>&gt;;</span><br><span class="line">	sunxi,uart<span class="number">-485</span>pin_auto = &lt;<span class="number">1</span>&gt;;	<span class="comment">// 开启软件流控，即软件操控GPIO</span></span><br><span class="line">	sunxi,uart<span class="number">-485f</span>l = &lt;<span class="number">0</span>&gt;;			<span class="comment">// 设为GPIO拉高为TX，拉低为RX</span></span><br><span class="line">	sunxi,uart<span class="number">-485</span>oe-gpios = &lt;&amp;pio PD <span class="number">1</span> GPIO_ACTIVE_HIGH&gt;;</span><br><span class="line">	status = <span class="string">&quot;okay&quot;</span>;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/02/26/BUG/RCU_PREEMPT%E9%A5%A5%E9%A5%BF%E9%97%AE%E9%A2%98%E6%8E%92%E6%9F%A5/#more" rel="contents">
+              <a class="btn" href="/2026/10/21/%E8%B0%83%E8%AF%95/allwinner/T153%20RS485%20GPIO%E6%B5%81%E6%8E%A7%E5%8E%8B%E5%8A%9B%E6%B5%8B%E8%AF%95/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -656,7 +658,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/02/19/Skill/normal/Linux-samba%E6%90%AD%E5%BB%BA/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -674,7 +676,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/02/19/Skill/normal/Linux-samba%E6%90%AD%E5%BB%BA/" class="post-title-link" itemprop="url">samba搭建</a>
+          <a href="/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/" class="post-title-link" itemprop="url">T536 - 根文件系统OverlayFS</a>
         </h2>
 
         <div class="post-meta-container">
@@ -685,107 +687,14 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-02-19 00:00:00" itemprop="dateCreated datePublished" datetime="2026-02-19T00:00:00+08:00">2026-02-19</time>
+      <time title="Created: 2026-10-17 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-17T00:00:00+08:00">2026-10-17</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
+        <i class="far fa-calendar-check"></i>
       </span>
-      <span class="post-meta-item-text">In</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/Skill/" itemprop="url" rel="index"><span itemprop="name">Skill</span></a>
-        </span>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">Word count in article: </span>
-      <span>130</span>
-    </span>
-    <span class="post-meta-item" title="Reading time">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>1 mins.</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="SAMBA-配置"><a href="#SAMBA-配置" class="headerlink" title="SAMBA 配置"></a>SAMBA 配置</h1><h2 id="参考链接"><a href="#参考链接" class="headerlink" title="参考链接"></a>参考链接</h2><p><a target="_blank" rel="noopener" href="https://blog.csdn.net/myt2000/article/details/129661198">https://blog.csdn.net/myt2000/article/details/129661198</a></p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2026/02/19/Skill/normal/Linux-samba%E6%90%AD%E5%BB%BA/#more" rel="contents">
-                Read more &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/02/11/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/user.png">
-      <meta itemprop="name" content="Calon Zhang">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Calon's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/02/11/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/" class="post-title-link" itemprop="url">T536 - LocalBus到FPGA到AD7616的调优</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-02-11 00:00:00" itemprop="dateCreated datePublished" datetime="2026-02-11T00:00:00+08:00">2026-02-11</time>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:10:25" itemprop="dateModified" datetime="2026-12-14T21:10:25+08:00">2026-12-14</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -804,14 +713,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>3.2k</span>
+      <span>5.6k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>12 mins.</span>
+      <span>20 mins.</span>
     </span>
 </div>
 
@@ -822,10 +731,10 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。</p>
+          <h1 id="OverlayFS-是什么"><a href="#OverlayFS-是什么" class="headerlink" title="OverlayFS 是什么"></a><font style="color:rgb(25, 27, 31);">OverlayFS 是什么</font></h1><p><font style="color:rgb(25, 27, 31);">OverlayFS 是一种联合挂载（Union Mount）文件系统，它的出现，就像是给文件系统世界带来了一种神奇的 “叠罗汉” 玩法。它并不直接管理磁盘块，而是巧妙地依赖于宿主机上已有的文件系统，比如常见的 ext4 或 xfs 。它的核心操作，就是把不同目录里的文件和目录，虚拟地合并到同一个目录下，给用户呈现出一个统一的</font><font style="color:rgb(9, 64, 142);">文件系统视图</font><font style="color:rgb(25, 27, 31);">，就好像这些文件原本就都在一个地方一样 。</font></p>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/02/11/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/#more" rel="contents">
+              <a class="btn" href="/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -856,7 +765,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/01/16/Skill/debug/Linux%E5%86%85%E6%A0%B8BPF%E8%B0%83%E8%AF%95/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -874,7 +783,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/01/16/Skill/debug/Linux%E5%86%85%E6%A0%B8BPF%E8%B0%83%E8%AF%95/" class="post-title-link" itemprop="url">Linux - BPF调试</a>
+          <a href="/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/" class="post-title-link" itemprop="url">Linux 内核 kprobes 调试</a>
         </h2>
 
         <div class="post-meta-container">
@@ -885,7 +794,7 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-01-16 00:00:00" itemprop="dateCreated datePublished" datetime="2026-01-16T00:00:00+08:00">2026-01-16</time>
+      <time title="Created: 2026-10-14 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-14T00:00:00+08:00">2026-10-14</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -904,14 +813,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>222</span>
+      <span>4.7k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>1 mins.</span>
+      <span>17 mins.</span>
     </span>
 </div>
 
@@ -922,10 +831,16 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h2 id="BCC、bpftrace和ply"><a href="#BCC、bpftrace和ply" class="headerlink" title="BCC、bpftrace和ply"></a>BCC、bpftrace和ply</h2><p>BCC 的全称是 BPF Compiler Collection ，它是 libbcc 和 libbpf 库的具体实现（又称为前端实现）。它提供了一个编写内核 BPF 程序的 C 语言环境（还有 C++ 、Lua 和 Python 等），还提供了 70 多个 BPF 工具，用于性能分析和排障工作。<br>bpftrace 也是 libbcc 和 libbpf 库的前端实现。它和 BCC 相比，它的优势是编写功能强大的单行程序和短小脚本。BCC 则是更适合开发复杂的脚本和后台程序，还能额外调用其它库做额外处理。<br>ply 可以理解为是轻量化的 bpftrace ，适合在嵌入式 Linux 环境下使用。</p>
+          <h1 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h1><ol>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485025&idx=1&sn=a04014c04d6d2963641dd8c08883477d&scene=21&poc_token=HK11z2qj01aFj8rOH64mHoyYfafiA_GCKJHx5xKm">Linux内核Kprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485075&idx=1&sn=31cc73b09eb684832cc743abaedcada2&scene=21&poc_token=HHt2z2qjjMMfC1ijymtx191cmLtRbZMp5QhaSAQo">Linux内核Kretprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485383&idx=1&sn=04a5c92022282e6b0631f28688526b31&scene=21&poc_token=HMN1z2qjUslX94kCTSvIlKYpwMaa1utFnZfwugFp">Linux内核Kprobe基本原理分析</a></li>
+<li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/52972315?spm=1001.2014.3001.5502">Linux内核调试技术——kprobe使用与实现</a></li>
+<li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/54782659?spm=1001.2014.3001.5502">Linux内核调试技术——kretprobe使用与实现</a></li>
+</ol>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/01/16/Skill/debug/Linux%E5%86%85%E6%A0%B8BPF%E8%B0%83%E8%AF%95/#more" rel="contents">
+              <a class="btn" href="/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -956,7 +871,7 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/01/16/%E9%85%8D%E7%BD%AE/allwinner/Buildroot%E7%B3%BB%E7%BB%9F%E8%87%AA%E5%8A%A8%E7%99%BB%E5%BD%95/">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -974,7 +889,7 @@
     </span>
       <header class="post-header">
         <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/01/16/%E9%85%8D%E7%BD%AE/allwinner/Buildroot%E7%B3%BB%E7%BB%9F%E8%87%AA%E5%8A%A8%E7%99%BB%E5%BD%95/" class="post-title-link" itemprop="url">Buildroot系统自动登录</a>
+          <a href="/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/" class="post-title-link" itemprop="url">Linux 内核 printk 调试</a>
         </h2>
 
         <div class="post-meta-container">
@@ -985,7 +900,323 @@
       </span>
       <span class="post-meta-item-text">Posted on</span>
 
-      <time title="Created: 2026-01-16 00:00:00" itemprop="dateCreated datePublished" datetime="2026-01-16T00:00:00+08:00">2026-01-16</time>
+      <time title="Created: 2026-10-09 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-09T00:00:00+08:00">2026-10-09</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Skill/" itemprop="url" rel="index"><span itemprop="name">Skill</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>2.1k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>8 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h2><p>printk 家族是内核调试的”第一响应部队”：不依赖任何外部工具、任何上下文（中断&#x2F;NMI&#x2F;持锁）都能喊出声。本文覆盖六种手段——分级输出、dynamic debug、printk index、ratelimit&#x2F;deferred、earlycon、netconsole——它们共同回答三个问题：<strong>打什么</strong>（级别与调用点）、<strong>打到哪</strong>（串口&#x2F;网络&#x2F;环形缓冲）、<strong>怎么打得安全</strong>（限流与延迟）。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" class="post-title-link" itemprop="url">深入解析 Linux RPMSG 框架：AMP 架构下的核间通信</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-09-15 00:00:00" itemprop="dateCreated datePublished" datetime="2026-09-15T00:00:00+08:00">2026-09-15</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>19k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>1:11</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>本文档基于 Linux-7.2 。</p>
+<h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文的知识基础为：<br><a href="Linux-Remoteproc%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Remoteproc框架分析与实践</a><br><a href="Linux-Mailbox%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5.md">Linux-Mailbox框架分析与实践</a></p>
+<p>知道在 AMP 架构下，Linux 如何管理远程核后，下一步是了解 Linux 和远程核之间的通信机制，该通信机制名为 Remoteproc Message ，简称为 RPMSG 。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/" class="post-title-link" itemprop="url">T153 - A7裸核coredump</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-09-01 00:00:00" itemprop="dateCreated datePublished" datetime="2026-09-01T00:00:00+08:00">2026-09-01</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:15:33" itemprop="dateModified" datetime="2026-12-14T21:15:33+08:00">2026-12-14</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E8%B0%83%E8%AF%95/" itemprop="url" rel="index"><span itemprop="name">调试</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>1.3k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>5 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="一图流：panic-→-coredump-→-gdb-全链路"><a href="#一图流：panic-→-coredump-→-gdb-全链路" class="headerlink" title="一图流：panic → coredump → gdb 全链路"></a>一图流：panic → coredump → gdb 全链路</h2>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/09/01/%E8%B0%83%E8%AF%95/allwinner/T153%20A7%E8%A3%B8%E6%A0%B8coredump/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/" class="post-title-link" itemprop="url">T153 - 支持 A7 裸核运行裸机程序</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-08-20 00:00:00" itemprop="dateCreated datePublished" datetime="2026-08-20T00:00:00+08:00">2026-08-20</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-14 21:23:17" itemprop="dateModified" datetime="2026-12-14T21:23:17+08:00">2026-12-14</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -1004,14 +1235,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>561</span>
+      <span>1.1k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>2 mins.</span>
+      <span>4 mins.</span>
     </span>
 </div>
 
@@ -1022,221 +1253,44 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文档在全志 Tina5.0 SDK 验证可行，但是方法是通用的。</p>
-<h1 id="添加AGETTY工具"><a href="#添加AGETTY工具" class="headerlink" title="添加AGETTY工具"></a>添加AGETTY工具</h1><p>需要在 Buildroot 配置单中添加以下配置，使用 <code>./build.sh buildroot_menuconfig</code> 进入配置菜单：</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">BR2_PACKAGE_UTIL_LINUX=y</span><br><span class="line">BR2_PACKAGE_UTIL_LINUX_AGETTY=y</span><br></pre></td></tr></table></figure>
-
-<p>然后使用 <code>./build.sh buildroot_saveconfig</code> 保存配置。</p>
+          <h2 id="背景：T153-的-AMP-架构"><a href="#背景：T153-的-AMP-架构" class="headerlink" title="背景：T153 的 AMP 架构"></a>背景：T153 的 AMP 架构</h2><p>T153 即全志 sun8iw22p1，主控为 <strong>4 × Cortex-A7（32 位，enable-method &#x3D; psci，见 <strong>&#x2F;bsp&#x2F;configs&#x2F;linux-5.10-rt&#x2F;sun8iw22p1.dtsi</strong>）+ 1 × E907（RISC-V）</strong>。AMP（非对称多处理）方案下各核分工：</p>
+<table>
+<thead>
+<tr>
+<th>核</th>
+<th>用途</th>
+<th>镜像</th>
+<th>由谁拉起</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU0 &#x2F; CPU1 (A7)</td>
+<td>Linux</td>
+<td>—</td>
+<td>boot0 → uboot → kernel</td>
+</tr>
+<tr>
+<td><strong>CPU2 (A7, cpu-id 0x2)</strong></td>
+<td><strong>32 位裸机程序（新增）</strong></td>
+<td><code>amp_arm_bare.bin</code></td>
+<td>kernel 阶段 remoteproc</td>
+</tr>
+<tr>
+<td>CPU3 (A7, cpu-id 0x3)</td>
+<td>amp0，镜像名 <code>amp-freertos</code></td>
+<td>—</td>
+<td>dts 中声明，boot-stage &#x3D; kernel</td>
+</tr>
+<tr>
+<td>E907 (RISC-V)</td>
+<td>FreeRTOS RTOS demo</td>
+<td><code>t153_e907_demo</code></td>
+<td><code>e907_rproc</code>（kernel 阶段）</td>
+</tr>
+</tbody></table>
           <!--noindex-->
             <div class="post-button">
-              <a class="btn" href="/2026/01/16/%E9%85%8D%E7%BD%AE/allwinner/Buildroot%E7%B3%BB%E7%BB%9F%E8%87%AA%E5%8A%A8%E7%99%BB%E5%BD%95/#more" rel="contents">
-                Read more &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/user.png">
-      <meta itemprop="name" content="Calon Zhang">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Calon's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/" class="post-title-link" itemprop="url">DRAM基础和调参</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2025-12-18 00:00:00" itemprop="dateCreated datePublished" datetime="2025-12-18T00:00:00+08:00">2025-12-18</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
-      </span>
-      <span class="post-meta-item-text">In</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/Hardware/" itemprop="url" rel="index"><span itemprop="name">Hardware</span></a>
-        </span>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">Word count in article: </span>
-      <span>9.1k</span>
-    </span>
-    <span class="post-meta-item" title="Reading time">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>33 mins.</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h2 id="DRAM的基础概念"><a href="#DRAM的基础概念" class="headerlink" title="DRAM的基础概念"></a>DRAM的基础概念</h2><h3 id="DRAM子系统"><a href="#DRAM子系统" class="headerlink" title="DRAM子系统"></a>DRAM子系统</h3><p>DRAM子系统是我们整个嵌入式系统的核心，由多个硬件和逻辑组件协同工作，实现数据的存储、访问和管理。</p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/#more" rel="contents">
-                Read more &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/11/30/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/DRM/Linux-MIPI-DSI%E5%BC%80%E5%8F%91%E8%A6%81%E7%82%B9/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/user.png">
-      <meta itemprop="name" content="Calon Zhang">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Calon's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2025/11/30/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/DRM/Linux-MIPI-DSI%E5%BC%80%E5%8F%91%E8%A6%81%E7%82%B9/" class="post-title-link" itemprop="url">Linux - MIPI-DSI开发要点</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2025-11-30 00:00:00" itemprop="dateCreated datePublished" datetime="2025-11-30T00:00:00+08:00">2025-11-30</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2025-12-13 00:00:00" itemprop="dateModified" datetime="2025-12-13T00:00:00+08:00">2025-12-13</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
-      </span>
-      <span class="post-meta-item-text">In</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
-        </span>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">Word count in article: </span>
-      <span>24k</span>
-    </span>
-    <span class="post-meta-item" title="Reading time">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>1:26</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          有东西被加密了, 请输入密码查看
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2025/11/30/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/DRM/Linux-MIPI-DSI%E5%BC%80%E5%8F%91%E8%A6%81%E7%82%B9/#more" rel="contents">
+              <a class="btn" href="/2026/08/20/%E9%85%8D%E7%BD%AE/allwinner/T153%20%E6%94%AF%E6%8C%81%20A7%20%E8%A3%B8%E6%A0%B8%E8%BF%90%E8%A1%8C%E8%A3%B8%E6%9C%BA%E7%A8%8B%E5%BA%8F/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -1260,7 +1314,7 @@
 
 
   <nav class="pagination">
-    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/7/">7</a><a class="extend next" rel="next" title="Next page" aria-label="Next page" href="/page/2/"><i class="fa fa-angle-right"></i></a>
+    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/9/">9</a><a class="extend next" rel="next" title="Next page" aria-label="Next page" href="/page/2/"><i class="fa fa-angle-right"></i></a>
   </nav>
 
 </div>
@@ -1282,13 +1336,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">333k</span>
+    <span title="Word count total">502k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">20:10</span>
+    <span title="Reading time total">30:26</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

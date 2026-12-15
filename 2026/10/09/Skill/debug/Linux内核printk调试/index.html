@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="概述printk 家族是内核调试的”第一响应部队”：不依赖任何外部工具、任何上下文（中断&#x2F;NMI&#x2F;持锁）都能喊出声。本文覆盖六种手段——分级输出、dynamic debug、printk index、ratelimit&#x2F;deferred、earlycon、netconsole——它们共同回答三个问题：打什么（级别与调用点）、打到哪（串口&#x2F;网络&#x2F;环形">
+<meta property="og:type" content="blog">
+<meta property="og:title" content="Linux 内核 printk 调试">
+<meta property="og:url" content="http://example.com/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/index.html">
+<meta property="og:site_name" content="Calon&#39;s Blog">
+<meta property="og:description" content="概述printk 家族是内核调试的”第一响应部队”：不依赖任何外部工具、任何上下文（中断&#x2F;NMI&#x2F;持锁）都能喊出声。本文覆盖六种手段——分级输出、dynamic debug、printk index、ratelimit&#x2F;deferred、earlycon、netconsole——它们共同回答三个问题：打什么（级别与调用点）、打到哪（串口&#x2F;网络&#x2F;环形">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-10-08T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-10-08T16:00:00.000Z">
+<meta property="article:author" content="Calon Zhang">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="printk">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="http://example.com/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/","path":"2026/10/09/Skill/debug/Linux内核printk调试/","title":"Linux 内核 printk 调试"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Linux 内核 printk 调试 | Calon's Blog</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Calon's Blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E8%BF%B0"><span class="nav-number">1.</span> <span class="nav-text">概述</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%BF%83%E6%99%BA%E6%A8%A1%E5%9E%8B"><span class="nav-number">2.</span> <span class="nav-text">心智模型</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%88%86%E7%BA%A7%E8%BE%93%E5%87%BA%EF%BC%9Aprintk-pr-dev"><span class="nav-number">3.</span> <span class="nav-text">分级输出：printk &#x2F; pr_* &#x2F; dev_*</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8E%9F%E7%90%86"><span class="nav-number">3.1.</span> <span class="nav-text">原理</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#API"><span class="nav-number">3.2.</span> <span class="nav-text">API</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%8E%A7%E5%88%B6%E5%8F%B0%E7%BA%A7%E5%88%AB%E6%8E%A7%E5%88%B6"><span class="nav-number">3.3.</span> <span class="nav-text">控制台级别控制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%91%BD%E4%BB%A4%E8%A1%8C%E5%8F%82%E6%95%B0"><span class="nav-number">3.4.</span> <span class="nav-text">命令行参数</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#Dynamic-Debug%EF%BC%9A%E6%8C%89%E8%B0%83%E7%94%A8%E7%82%B9%E7%83%AD%E5%BC%80%E5%85%B3"><span class="nav-number">4.</span> <span class="nav-text">Dynamic Debug：按调用点热开关</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8E%9F%E7%90%86-1"><span class="nav-number">4.1.</span> <span class="nav-text">原理</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%93%8D%E4%BD%9C%E6%96%B9%E6%B3%95"><span class="nav-number">4.2.</span> <span class="nav-text">操作方法</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%9F%A5%E8%AF%A2%E8%AF%AD%E8%A8%80"><span class="nav-number">4.3.</span> <span class="nav-text">查询语言</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%AE%9E%E6%93%8D"><span class="nav-number">4.3.1.</span> <span class="nav-text">实操</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BC%96%E8%AF%91%E6%9C%9F%E9%97%B4%E5%90%AF%E7%94%A8"><span class="nav-number">4.4.</span> <span class="nav-text">编译期间启用</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#ratelimit-%E4%B8%8E-deferred"><span class="nav-number">5.</span> <span class="nav-text">ratelimit 与 deferred</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#ratelimit%EF%BC%9A%E9%98%B2%E6%AD%A2%E6%B7%B9%E6%B2%A1%E5%9C%A8%E6%97%A5%E5%BF%97%E9%A3%8E%E6%9A%B4"><span class="nav-number">5.1.</span> <span class="nav-text">ratelimit：防止淹没在日志风暴</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#deferred%EF%BC%9A%E9%98%B2%E6%AD%BB%E9%94%81"><span class="nav-number">5.2.</span> <span class="nav-text">deferred：防死锁</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="Calon Zhang"
+      src="/images/user.png">
+  <p class="site-author-name" itemprop="name">Calon Zhang</p>
+  <div class="site-description" itemprop="description">Just for fun.</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">90</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/HAOYZ886" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;HAOYZ886" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i></a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:zhangyh135@foxmail.com" title="E-Mail → mailto:zhangyh135@foxmail.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i></a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <a href="https://hexo.io/" title="https:&#x2F;&#x2F;hexo.io" rel="noopener" target="_blank">Hexo</a>
+            </li>
+            <li class="links-of-blogroll-item">
+              <a href="https://theme-next.js.org/" title="https:&#x2F;&#x2F;theme-next.js.org&#x2F;" rel="noopener" target="_blank">NexT</a>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/09/Skill/debug/Linux%E5%86%85%E6%A0%B8printk%E8%B0%83%E8%AF%95/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Linux 内核 printk 调试 | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Linux 内核 printk 调试
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-09 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-09T00:00:00+08:00">2026-10-09</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Skill/" itemprop="url" rel="index"><span itemprop="name">Skill</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>2.1k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>8 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h2 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h2><p>printk 家族是内核调试的”第一响应部队”：不依赖任何外部工具、任何上下文（中断&#x2F;NMI&#x2F;持锁）都能喊出声。本文覆盖六种手段——分级输出、dynamic debug、printk index、ratelimit&#x2F;deferred、earlycon、netconsole——它们共同回答三个问题：<strong>打什么</strong>（级别与调用点）、<strong>打到哪</strong>（串口&#x2F;网络&#x2F;环形缓冲）、<strong>怎么打得安全</strong>（限流与延迟）。</p>
+<span id="more"></span>
+
+<h2 id="心智模型"><a href="#心智模型" class="headerlink" title="心智模型"></a>心智模型</h2><p><strong>(a) 解决什么问题</strong>：内核出错时往往无法用用户态工具（gdb&#x2F;perf 都要活着的系统），printk 是唯一”垂死也能喊”的通道。六件套各守一个窗口：</p>
+<table>
+<thead>
+<tr>
+<th>窗口</th>
+<th>手段</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>驱动 probe 前</td>
+<td>earlycon（polling 模式 boot console）</td>
+</tr>
+<tr>
+<td>正常运行·看</td>
+<td>分级输出 + console_loglevel 闸门</td>
+</tr>
+<tr>
+<td>正常运行·精确开关</td>
+<td>dynamic debug（按调用点热开关）</td>
+</tr>
+<tr>
+<td>内核里有哪些格式串（审计）</td>
+<td>printk index</td>
+</tr>
+<tr>
+<td>别淹死 &#x2F; 别死锁</td>
+<td>ratelimit &#x2F; deferred</td>
+</tr>
+<tr>
+<td>没串口 &#x2F; 串口可疑</td>
+<td>netconsole（IRQ 上下文可用，panic 末期仍能发）</td>
+</tr>
+</tbody></table>
+<p><strong>(b) 为什么不能用替代方案</strong>：ftrace&#x2F;BPF 观测力强但改变不了”日志出口”——串口被占、驱动初始化前、panic 路径上它们不可用；printk 家族是唯一覆盖全生命周期的出口控制。反过来，printk 本身会改变时序（串口慢），时序敏感问题要换 ftrace——两者是互补不是替代。</p>
+<p><strong>(c) 核心概念及关系</strong>：中心是<strong>环形缓冲区</strong>（printk 写入、<code>/dev/kmsg</code>&#x2F;<code>dmesg</code> 读出、console 驱动搬出）和 <strong>console_loglevel 闸门</strong>（只控制”搬不搬到控制台”，不影响缓冲区）。六件套里三个共享同一套<strong>调用点元数据</strong>机制：dyndbg 用它做开关，printk index 用它做目录（<code>.printk_index</code> ELF section 与 <code>_ddebug</code> 表同源技术）。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">printk() ──写──▶ 环形缓冲区 ──dmesg / /dev/kmsg──▶ 全量可读（不受级别过滤）</span><br><span class="line">                     │</span><br><span class="line">                     └─console_loglevel 过滤──▶ 控制台（串口/UDP netconsole/…）</span><br><span class="line">                                                ▲ earlycon 是驱动 probe 前的特殊控制台</span><br></pre></td></tr></table></figure>
+
+<h2 id="分级输出：printk-pr-dev"><a href="#分级输出：printk-pr-dev" class="headerlink" title="分级输出：printk &#x2F; pr_* &#x2F; dev_*"></a>分级输出：printk &#x2F; pr_* &#x2F; dev_*</h2><h3 id="原理"><a href="#原理" class="headerlink" title="原理"></a>原理</h3><p>级别是<strong>拼在格式串前的字符串</strong>（非独立参数），数值越小越严重。内核按 <code>消息级别 &lt; console_loglevel</code> 决定是否刷到控制台——<strong>级别只过滤控制台，永远不过滤环形缓冲区</strong>，<code>dmesg</code> 总能看到全部。这是第一个关键对比：<em>console 出不出现 ≠ 有没有记录</em>。</p>
+<h3 id="API"><a href="#API" class="headerlink" title="API"></a>API</h3><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>值</th>
+<th>别名宏</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>KERN_EMERG</td>
+<td>0</td>
+<td><code>pr_emerg()</code></td>
+<td>系统不可用</td>
+</tr>
+<tr>
+<td>KERN_ALERT</td>
+<td>1</td>
+<td><code>pr_alert()</code></td>
+<td>必须立即处理</td>
+</tr>
+<tr>
+<td>KERN_CRIT</td>
+<td>2</td>
+<td><code>pr_crit</code>()</td>
+<td>关键状态</td>
+</tr>
+<tr>
+<td>KERN_ERR</td>
+<td>3</td>
+<td><code>pr_err()</code></td>
+<td>错误</td>
+</tr>
+<tr>
+<td>KERN_WARNING</td>
+<td>4</td>
+<td><code>pr_warn()</code></td>
+<td>警告（缺省输出阈值）</td>
+</tr>
+<tr>
+<td>KERN_NOTICE</td>
+<td>5</td>
+<td><code>pr_notice()</code></td>
+<td>正常但需注意</td>
+</tr>
+<tr>
+<td>KERN_INFO</td>
+<td>6</td>
+<td><code>pr_info()</code></td>
+<td>信息</td>
+</tr>
+<tr>
+<td>KERN_DEBUG</td>
+<td>7</td>
+<td><code>pr_debug()</code>&#x2F;<code>pr_devel()</code></td>
+<td>调试</td>
+</tr>
+</tbody></table>
+<p><code>pr_devel</code> 与 <code>pr_debug</code> 是第二个关键对比：<strong><code>pr_devel</code> 只认编译期 <code>#define DEBUG</code>，与 dyndbg 无关；<code>pr_debug</code> 在 CONFIG_DYNAMIC_DEBUG 下交给 dyndbg 运行时控制</strong>。</p>
+<h3 id="控制台级别控制"><a href="#控制台级别控制" class="headerlink" title="控制台级别控制"></a>控制台级别控制</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /proc/sys/kernel/printk     <span class="comment"># 4 个数: current / default / minimum / boot-default</span></span><br><span class="line"><span class="built_in">echo</span> 8 &gt; /proc/sys/kernel/printk     <span class="comment"># 全开（临时）</span></span><br><span class="line">dmesg -n 8                           <span class="comment"># 等价</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="命令行参数"><a href="#命令行参数" class="headerlink" title="命令行参数"></a>命令行参数</h3><table>
+<thead>
+<tr>
+<th align="center">参数</th>
+<th align="left">作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">loglevel&#x3D;7</td>
+<td align="left">设 console_loglevel（0-8），8 为 debug 级别，即消息等级全开</td>
+</tr>
+<tr>
+<td align="center">quiet</td>
+<td align="left">降到 CONFIG_CONSOLE_LOGLEVEL_QUIET（默认 &#x3D; 4，即 WARNING 以上）</td>
+</tr>
+<tr>
+<td align="center">ignore_loglevel</td>
+<td align="left">无视一切级别全部上控制台；它是 early_param + module_param 双重身份，所以运行时还能热切换：<code>echo 1 &gt; /sys/module/printk/parameters/ignore_loglevel</code></td>
+</tr>
+<tr>
+<td align="center">console&#x3D;xxx</td>
+<td align="left">选输出到哪个控制台（ttyS0&#x2F;tty0&#x2F;brl…）如 console&#x3D;ttyS0,115200</td>
+</tr>
+</tbody></table>
+<h2 id="Dynamic-Debug：按调用点热开关"><a href="#Dynamic-Debug：按调用点热开关" class="headerlink" title="Dynamic Debug：按调用点热开关"></a>Dynamic Debug：按调用点热开关</h2><h3 id="原理-1"><a href="#原理-1" class="headerlink" title="原理"></a>原理</h3><p><code>pr_debug</code>&#x2F;<code>dev_dbg</code> 默认编译期裁剪。开 <code>CONFIG_DYNAMIC_DEBUG=y</code> 后每个调用点注册一条 <code>_ddebug</code> 记录（文件&#x2F;函数&#x2F;行&#x2F;模块&#x2F;格式串&#x2F;flags），运行时按任意组合开关——<strong>不用重编内核</strong>。</p>
+<h3 id="操作方法"><a href="#操作方法" class="headerlink" title="操作方法"></a>操作方法</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">ls</span> /proc/dynamic_debug/control          <span class="comment"># 存在即生效（debugfs 下也有同款）</span></span><br><span class="line"><span class="built_in">head</span> -7 /proc/dynamic_debug/control</span><br><span class="line"><span class="comment"># # filename:lineno [module]function flags format</span></span><br><span class="line"><span class="comment"># init/main.c:1179 [main]initcall_blacklist =_ &quot;blacklisting initcall %s\n&quot;</span></span><br><span class="line">grep =p /proc/dynamic_debug/control     <span class="comment"># =p 已启用，=_ 关闭</span></span><br><span class="line"><span class="built_in">alias</span> ddcmd=<span class="string">&#x27;echo $* &gt; /proc/dynamic_debug/control&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="查询语言"><a href="#查询语言" class="headerlink" title="查询语言"></a>查询语言</h3><p>语法 <code>命令 ::= 匹配子句* 标志变更</code>；多条用 <code>;</code> 或换行分隔；支持 <code>*</code> <code>?</code> 通配；缺省关键字 &#x3D; <code>*</code>。</p>
+<p>匹配关键字：</p>
+<ol>
+<li><code>func</code> </li>
+<li><code>file</code>（可带 <code>:func</code> 或 <code>:行区间</code> 尾巴）</li>
+<li><code>module</code></li>
+<li><code>format</code>（子串，空格用引号或 <code>\040</code></li>
+<li><code>class</code>（模块声明的类别，<strong>不支持通配</strong>）</li>
+<li><code>line</code>（<code>1603</code>、<code>1600-1605</code>、<code>-1605</code>、<code>1600-</code>）</li>
+</ol>
+<p>标志（<code>+</code> 加 &#x2F; <code>-</code> 去 &#x2F; <code>=</code> 置位）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">p  启用        _  全清（=_ 一键复位）</span><br><span class="line">t  线程 ID（中断显示 &lt;intr&gt;）   m  模块名   f  函数名</span><br><span class="line">s  源文件名    l  行号         d  调用栈</span><br></pre></td></tr></table></figure>
+<p>例子：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">ddcmd <span class="string">&#x27;file svcsock.c line 1603 +p&#x27;</span></span><br><span class="line">ddcmd <span class="string">&#x27;module mydrv +pt&#x27;</span>              <span class="comment"># 带线程 ID，并发问题必用</span></span><br><span class="line">ddcmd <span class="string">&#x27;file drivers/usb/* =_&#x27;</span>        <span class="comment"># 整个子树一键关</span></span><br><span class="line">ddcmd <span class="string">&quot;func pnpacpi_get_resources +p; func pnp_assign_mem +p&quot;</span></span><br></pre></td></tr></table></figure>
+
+<h4 id="实操"><a href="#实操" class="headerlink" title="实操"></a>实操</h4><p>需事先确认 loglevel 是否为 8 ：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">$ <span class="built_in">cat</span> /proc/sys/kernel/printk</span><br><span class="line">8       7       1       7</span><br></pre></td></tr></table></figure>
+<p>指定模块 <code>remoteproc</code> 打开 debug 调试，里面包含打印 <code>线程 ID</code> 、<code>模块名</code>、 <code>函数名</code>、 <code>源文件名</code>、 <code>行号</code>和<code>调用栈</code> ：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">alias</span> ddcmd=<span class="string">&#x27;echo $* &gt; /proc/dynamic_debug/control&#x27;</span></span><br><span class="line">ddcmd <span class="string">&quot;module remoteproc +ptmfsld&quot;</span></span><br><span class="line">grep <span class="string">&#x27;remoteproc&#x27;</span> /proc/dynamic_debug/control | <span class="built_in">head</span> -5 <span class="comment">#查看设置的情况</span></span><br></pre></td></tr></table></figure>
+<p>输出的内容：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">drivers/remoteproc/remoteproc_elf_loader.c:206 [remoteproc]rproc_elf_load_segments =mfsltd &quot;phdr: type %d da 0x%llx memsz 0x%llx filesz 0x%llx\n&quot;</span><br><span class="line">drivers/remoteproc/remoteproc_elf_loader.c:129 [remoteproc]rproc_elf_sanity_check =mfsltd &quot;Firmware is an elf%d file\n&quot;</span><br><span class="line">drivers/remoteproc/remoteproc_virtio.c:231 [remoteproc]rproc_virtio_set_status =mfsltd &quot;status: %d\n&quot;</span><br><span class="line">drivers/remoteproc/remoteproc_virtio.c:242 [remoteproc]rproc_virtio_reset =mfsltd &quot;reset !\n&quot;</span><br><span class="line">drivers/remoteproc/remoteproc_virtio.c:139 [remoteproc]rp_find_vq =mfsltd &quot;vring%d: va %p qsz %d notifyid %d\n&quot;</span><br></pre></td></tr></table></figure>
+<p>当开启远程核后，其中一个 debug 消息为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">[  134.288836] [65] remoteproc:rproc_enable_iommu:drivers/remoteproc/remoteproc_core.c:104: sunxi-rproc 1a00000.e907_rproc: iommu not present</span><br><span class="line">[  134.302704] CPU: 0 UID: 0 PID: 65 Comm: ash Not tainted 7.3.0-rc1 #117 PREEMPT</span><br><span class="line">[  134.302720] Hardware name: Generic DT based system</span><br><span class="line">[  134.302727] Call trace:</span><br><span class="line">[  134.302738]  unwind_backtrace from show_stack+0x10/0x14</span><br><span class="line">[  134.302767]  show_stack from dump_stack_lvl+0x50/0x64</span><br><span class="line">[  134.302792]  dump_stack_lvl from rproc_enable_iommu+0x48/0x64</span><br><span class="line">[  134.302815]  rproc_enable_iommu from rproc_boot+0x19c/0x340</span><br><span class="line">[  134.302837]  rproc_boot from state_store+0x34/0xd8</span><br><span class="line">[  134.302854]  state_store from kernfs_fop_write_iter+0x11c/0x1dc</span><br><span class="line">[  134.302874]  kernfs_fop_write_iter from vfs_write+0x320/0x468</span><br><span class="line">[  134.302892]  vfs_write from ksys_write+0x60/0xe0</span><br><span class="line">[  134.302905]  ksys_write from ret_fast_syscall+0x0/0x54</span><br><span class="line">[  134.302919] Exception stack(0xe1b1dfa8 to 0xe1b1dff0)</span><br><span class="line">[  134.302933] dfa0:                   000bdeec 00000001 00000001 00f6da30 00000006 00000000</span><br><span class="line">[  134.302945] dfc0: 000bdeec 00000001 00f6da30 00000004 00000001 00000020 00000000 0008d6a8</span><br><span class="line">[  134.302954] dfe0: 00000000 bee9338c 00019d8c b6e92566</span><br></pre></td></tr></table></figure>
+<p>如果感觉某些附加项太繁杂，则可以按需移除，比如移除<code>调用栈</code>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ddcmd <span class="string">&quot;module remoteproc -d&quot;</span></span><br></pre></td></tr></table></figure>
+<p>关闭 debug 调试：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ddcmd <span class="string">&quot;module remoteproc =_&quot;</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="编译期间启用"><a href="#编译期间启用" class="headerlink" title="编译期间启用"></a>编译期间启用</h3><p>如果你想调试内核，但不想每次启动完成后手动开启调试，又或者想在内核启动阶段打印 DEBUG 消息，可以在 Makefile 文件追加以下语句：<br>当前目录的子目录和文件都启用 DEBUG 消息打印：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">KBUILD_CFLAGS += -DDEBUG</span><br></pre></td></tr></table></figure>
+<p>仅指定一个文件启用 DEBUG 消息打印：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">CFLAGS_remoteproc_core.o += -DDEBUG</span><br></pre></td></tr></table></figure>
+
+<h2 id="ratelimit-与-deferred"><a href="#ratelimit-与-deferred" class="headerlink" title="ratelimit 与 deferred"></a>ratelimit 与 deferred</h2><h3 id="ratelimit：防止淹没在日志风暴"><a href="#ratelimit：防止淹没在日志风暴" class="headerlink" title="ratelimit：防止淹没在日志风暴"></a>ratelimit：防止淹没在日志风暴</h3><p>全局默认限流</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /proc/sys/kernel/printk_ratelimit        <span class="comment"># 5   ← 时间窗口（秒）</span></span><br><span class="line"><span class="built_in">cat</span> /proc/sys/kernel/printk_ratelimit_burst  <span class="comment"># 10  ← 窗口内允许条数</span></span><br></pre></td></tr></table></figure>
+<p>内核里已用 <code>*_ratelimited</code> 宏的地方自动受限；窗口内超出后静默丢弃，窗口结束时补一条：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">xxx: 1234 callbacks suppressed</span><br></pre></td></tr></table></figure>
+
+<p>自己写代码：四步</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;linux/ratelimit.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="title function_">DEFINE_RATELIMIT_STATE</span><span class="params">(rs, <span class="number">5</span> * HZ, <span class="number">10</span>)</span>;   <span class="comment">/* 1. 声明状态 */</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (__ratelimit(&amp;rs))                            <span class="comment">/* 2. 判断：本次是否允许打印 */</span></span><br><span class="line">        pr_warn(<span class="string">&quot;reset count anomaly: %u\n&quot;</span>, n); <span class="comment">/* 3. 允许才打印 */</span></span><br><span class="line"></span><br><span class="line"><span class="comment">/* 或者一步到位的包装宏： */</span></span><br><span class="line">pr_warn_ratelimited(<span class="string">&quot;foo happened %d times\n&quot;</span>, i);</span><br><span class="line">dev_warn_ratelimited(&amp;pdev-&gt;dev, <span class="string">&quot;timeout\n&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<p>什么时候必须用？<br>错误处理路径 + 高频触发源（每个包&#x2F;每次重试&#x2F;每个 IRQ）。典型：驱动超时重试打印、网络丢包告警、内存回收 warning。调试新驱动时反而要警惕：ratelimited 会吞掉大部分现场，怀疑被限流时先看有没有 “callbacks suppressed”。</p>
+<p>&#x2F;dev&#x2F;kmsg 的写限流：<br><code>printk.devkmsg=on|off|ratelimit</code>（cmdline 参数）——限制用户态往 <code>/dev/kmsg</code> 写日志的速率（默认 <code>ratelimit</code>，同样 5 秒&#x2F;10 条）。注意语义：设成 <code>on</code> 或 <code>off</code> 后在本次开机内锁定不可再改（防运行时恶意改写），只有 <code>ratelimit</code> 态允许运行时收紧。用户态超限写入会收到 <code>EPIPE</code>。</p>
+<h3 id="deferred：防死锁"><a href="#deferred：防死锁" class="headerlink" title="deferred：防死锁"></a>deferred：防死锁</h3><p><code>printk()</code> 存完环形缓冲区后要<strong>同步推控制台</strong>，而控制台驱动可能持锁&#x2F;依赖时钟。NMI、timekeeping、RCU 回调等上下文直接 printk 有死锁风险——用 deferred 变体：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* ① 替代 printk 的单条版本：只进 ring buffer，不触发控制台刷新 */</span></span><br><span class="line">printk_deferred(KERN_WARNING <span class="string">&quot;clock source unstable\n&quot;</span>);</span><br><span class="line">_printk_deferred(<span class="string">&quot;fmt&quot;</span>, ...);        <span class="comment">/* 函数形式 */</span></span><br><span class="line"></span><br><span class="line"><span class="comment">/* ② 区域版本：区间内所有 printk 一律 defer（官方注释自称 hack，慎用） */</span></span><br><span class="line">printk_deferred_enter();</span><br><span class="line">foo();                               <span class="comment">/* 区间内的普通 printk 也会被延迟 */</span></span><br><span class="line">printk_deferred_exit();</span><br></pre></td></tr></table></figure>
+
+<p>消息照样进环形缓冲（<code>dmesg</code> 都能看到），只是控制台输出推迟到下次普通 printk 或周期性刷写。真实用例：<code>kernel/time/timekeeping.c:2097</code> 时钟源告警。新旧对比：旧内核靠 printk_safe per-cpu 缓冲兜底 NMI，新内核（v5.10 无锁环形缓冲之后）printk 本身在 NMI 里已安全，deferred 退化为”控制台输出推迟”语义。</p>
+<p>写驱动&#x2F;子系统代码时：在不可睡眠上下文（raw spinlock、NMI、时钟回调）里想打日志，用 printk_deferred 而不是 printk。普通中断上下文现在可以直接 printk（v5.10+ printk 线程化改造后大部分场景已安全），但 raw spinlock 内仍不该碰控制台路径。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="reward-container">
+  <div>Buy me a coffee</div>
+  <button>
+    Donate
+  </button>
+  <div class="post-reward">
+      <div>
+        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
+        <span>WeChat Pay</span>
+      </div>
+      <div>
+        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
+        <span>Alipay</span>
+      </div>
+
+  </div>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/Linux/" rel="tag"># Linux</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
+              <a href="/tags/printk/" rel="tag"># printk</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/09/15/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/Linux-RPMsg%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90%E4%B8%8E%E5%AE%9E%E8%B7%B5/" rel="prev" title="深入解析 Linux RPMSG 框架：AMP 架构下的核间通信">
+                  <i class="fa fa-angle-left"></i> 深入解析 Linux RPMSG 框架：AMP 架构下的核间通信
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/10/14/Skill/debug/Linux%E5%86%85%E6%A0%B8kprobes%E8%B0%83%E8%AF%95/" rel="next" title="Linux 内核 kprobes 调试">
+                  Linux 内核 kprobes 调试 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">License: CC BY-NC-SA 4.0</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">502k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">30:26</span>
+  </span>
+</div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
