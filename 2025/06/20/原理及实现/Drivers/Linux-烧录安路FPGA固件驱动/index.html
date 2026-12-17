@@ -30,7 +30,7 @@
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/Linux-%E7%83%A7%E5%BD%95%E5%AE%89%E8%B7%AFFPGA%E5%9B%BA%E4%BB%B6%E9%A9%B1%E5%8A%A8/1749785790169-c2176b85-ca8e-4e1e-ba1a-ef97b85c6c30.png">
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/Linux-%E7%83%A7%E5%BD%95%E5%AE%89%E8%B7%AFFPGA%E5%9B%BA%E4%BB%B6%E9%A9%B1%E5%8A%A8/1749785910769-893dddd7-d968-45ac-b5b2-96d40cd8bae4.png">
 <meta property="article:published_time" content="2025-06-19T16:00:00.000Z">
-<meta property="article:modified_time" content="2025-06-19T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T16:00:00.000Z">
 <meta property="article:author" content="Calon Zhang">
 <meta property="article:tag" content="Drivers">
 <meta property="article:tag" content="FPGA">
@@ -163,7 +163,7 @@
       <div class="sidebar-panel-container">
         <!--noindex-->
         <div class="post-toc-wrap sidebar-panel">
-            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E8%AF%B4%E6%98%8E"><span class="nav-number">1.</span> <span class="nav-text">硬件说明</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A9%B1%E5%8A%A8%E5%AE%9E%E7%8E%B0"><span class="nav-number">2.</span> <span class="nav-text">驱动实现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AE%BE%E5%A4%87%E6%A0%91%E9%85%8D%E7%BD%AE"><span class="nav-number">2.1.</span> <span class="nav-text">设备树配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%A9%B1%E5%8A%A8%E7%BB%86%E8%8A%82"><span class="nav-number">2.2.</span> <span class="nav-text">驱动细节</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E6%B5%8B%E8%AF%95"><span class="nav-number">3.</span> <span class="nav-text">应用测试</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%9B%B4%E6%8E%A5%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%93%8D%E4%BD%9C"><span class="nav-number">3.1.</span> <span class="nav-text">直接在命令行操作</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F%E6%B5%8B%E8%AF%95"><span class="nav-number">3.2.</span> <span class="nav-text">应用程序测试</span></a></li></ol></li></ol></div>
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A1%AC%E4%BB%B6%E8%AF%B4%E6%98%8E"><span class="nav-number">1.</span> <span class="nav-text">硬件说明</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A9%B1%E5%8A%A8%E5%AE%9E%E7%8E%B0"><span class="nav-number">2.</span> <span class="nav-text">驱动实现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AE%BE%E5%A4%87%E6%A0%91%E9%85%8D%E7%BD%AE"><span class="nav-number">2.1.</span> <span class="nav-text">设备树配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%A9%B1%E5%8A%A8%E7%BB%86%E8%8A%82"><span class="nav-number">2.2.</span> <span class="nav-text">驱动细节</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E6%B5%8B%E8%AF%95"><span class="nav-number">3.</span> <span class="nav-text">应用测试</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%9B%B4%E6%8E%A5%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%93%8D%E4%BD%9C"><span class="nav-number">3.1.</span> <span class="nav-text">直接在命令行操作</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F%E6%B5%8B%E8%AF%95"><span class="nav-number">3.2.</span> <span class="nav-text">应用程序测试</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%E4%B8%8E%E7%A8%B3%E5%AE%9A%E6%80%A7%E5%8B%98%E8%AF%AF"><span class="nav-number">4.</span> <span class="nav-text">事后复盘与稳定性勘误</span></a></li></ol></div>
         </div>
         <!--/noindex-->
 
@@ -189,7 +189,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -272,6 +272,13 @@
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-17 00:00:00" itemprop="dateModified" datetime="2026-12-17T00:00:00+08:00">2026-12-17</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
       <span class="post-meta-item-text">In</span>
@@ -287,14 +294,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.5k</span>
+      <span>2k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>5 mins.</span>
+      <span>7 mins.</span>
     </span>
 </div>
 
@@ -304,9 +311,12 @@
     
     
     
-    <div class="post-body" itemprop="articleBody"><h2 id="硬件说明"><a href="#硬件说明" class="headerlink" title="硬件说明"></a>硬件说明</h2><p><strong>FPGA型号：<font style="color:rgb(0,0,0);">EG4X</font></strong></p>
+    <div class="post-body" itemprop="articleBody"><h2 id="硬件说明"><a href="#硬件说明" class="headerlink" title="硬件说明"></a>硬件说明</h2><p><strong>FPGA型号：EG4X</strong></p>
 <p>该功能是基于安路的从动串行加载模式，FPGA 作为从器件，由 CPU 控制加载位流。可以使用 .bin 或 .rbf 文件配置 FPGA 。</p>
 <p>使用 .bin 文件，则从<strong>每个字节高位</strong>开始往外串行送数据。若使用 .rbf 文件，则从<strong>每个字节低位</strong>开始往外串行送数据。CPU 通过 CCLK、DIN 信号使用串行方式将数据写入 FPGA 。芯片在每个 CCLK 的<strong>上升沿</strong>接收数据，数据接收完成后，DONE 拉高表示配置完成，如果配置过程中出错，FPGA 会将 INIT_B 信号拉低。</p>
+<blockquote>
+<p>注：本文主体保留了早期调试驱动的原始记录；文末附 <a href="#%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%E4%B8%8E%E7%A8%B3%E5%AE%9A%E6%80%A7%E5%8B%98%E8%AF%AF">2026-12 事后复盘与稳定性勘误</a>，重点指出 <code>local_irq_save()</code> 关中断过长与错误路径漏恢复、<code>&lt;= buf_bits</code> 越界读及耗时单位笔误问题。</p>
+</blockquote>
 <span id="more"></span>
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/原理及实现/Drivers/Linux-烧录安路FPGA固件驱动/1749785790169-c2176b85-ca8e-4e1e-ba1a-ef97b85c6c30.png"></div>
@@ -381,6 +391,28 @@
 <p>测试结果：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">Firmware Name: EG4X.rbf</span><br><span class="line">[ 1041.425611] fpga-loading fpga-loading: new firmware: EG4X.rbf</span><br><span class="line">[ 1041.425797] fpga-loading fpga-loading: Firmware Path: /lib/firmware/EG4X.rbf</span><br><span class="line">[ 1041.430261] fpga-loading fpga-loading: Firmware Type: <span class="string">&#x27;.rbf&#x27;</span></span><br><span class="line">[ 1041.430276] fpga-loading fpga-loading: Firmware Size: 612KiB 626777Bytes</span><br><span class="line">[ 1041.430289] fpga-loading fpga-loading: start loading</span><br><span class="line">Succeed to load FPGA[ 1042.439679] fpga-loading fpga-loading: loading success, period: 1009us</span><br></pre></td></tr></table></figure>
 
+<h2 id="事后复盘与稳定性勘误"><a href="#事后复盘与稳定性勘误" class="headerlink" title="事后复盘与稳定性勘误"></a>事后复盘与稳定性勘误</h2><blockquote>
+<p>2026-12 回看这份早期位流烧录驱动，虽然实现了寄存器直操提速，但存在 4 处必须指出的稳定性与代码缺陷（不可直接用于生产环境）：</p>
+</blockquote>
+<ol>
+<li><p><strong><code>local_irq_save()</code> 关中断持续超过 1 秒且错误路径漏恢复（高危稳定性缺陷）</strong></p>
+<ul>
+<li>从上文内核日志时间戳可以直接算出：<code>962.491s -&gt; 963.602s</code> 实际耗时约 <strong>1.111s</strong>，<code>1041.430s -&gt; 1042.439s</code> 实际耗时约 <strong>1.009s</strong>。原代码在 <code>fpga_loading_enable()</code>（L123–L147）用 <code>local_irq_save(flags)</code> 包裹了整段 690KB 字节的 bit-bang 烧录过程，意味着本地 CPU 关中断、禁抢占长达 1 秒以上，极易引发 tick 丢失、外设中断丢包、softlockup 甚至 RCU stall；</li>
+<li>更致命的是 L138、L144 的 <code>goto fail;</code> 直接跳过了 L147 的 <code>local_irq_restore(flags)</code>，一旦固件类型未知或校验失败返回错误，当前 CPU 将带着<strong>永久关闭本地中断</strong>的状态返回，直接拖死系统；</li>
+<li><strong>正确改法</strong>：安路从动串行模式由主控提供 <code>CCLK</code>，协议本身是同步时钟且没有严格的周期上限，因此<strong>无需全程关中断</strong>（仅在 <code>PROGRAM_B</code> 的 <code>2 µs</code> 复位脉冲等极短微秒级临界窗口短时关中断即可）；位流循环中应保持开中断并定期 <code>cond_resched()</code>，或改用硬件 SPI Master + DMA 发送位流；同时应使用 <code>mutex</code> 串行化 <code>sysfs</code>&#x2F;<code>ioctl</code> 并发加载请求，并通过统一的 <code>out_unlock:</code> 标签确保所有返回路径成对清理状态。</li>
+</ul>
+</li>
+<li><p><strong>位流循环边界 Off-by-one 越界读</strong></p>
+<ul>
+<li><code>fpga_loading_firmware_bin()</code>（L165）和 <code>fpga_loading_firmware_rbf()</code>（L189）的循环条件均写成了 <code>fldev-&gt;buf_offset &lt;= fldev-&gt;buf_bits</code>，这会多打出一个 bit 时钟，并在最后一轮对 <code>fldev-&gt;fw_buf</code> 越界读取 1 字节；正确条件应为 <code>&lt;</code>（即 <code>fldev-&gt;buf_offset &lt; fldev-&gt;buf_bits</code>）。</li>
+</ul>
+</li>
+<li><p><strong>日志耗时单位 1000× 笔误</strong></p>
+<ul>
+<li>L250 与 L341 打印的 <code>period: 1111us</code>、<code>period: 1009us</code> 与相邻 <code>dmesg</code> 秒级时间戳（<code>1.111s</code> 与 <code>1.009s</code>）差 1000 倍，实际单位应为 <strong>毫秒（<code>ms</code>）</strong>。</li>
+</ul>
+</li>
+</ol>
 
     </div>
 
@@ -455,13 +487,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

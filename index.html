@@ -180,7 +180,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -277,14 +277,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>8.6k</span>
+      <span>9.1k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>31 mins.</span>
+      <span>33 mins.</span>
     </span>
 </div>
 
@@ -295,7 +295,18 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息：</p>
+          <h1 id="TL-DR-核心结论速览"><a href="#TL-DR-核心结论速览" class="headerlink" title="TL;DR 核心结论速览"></a>TL;DR 核心结论速览</h1><ul>
+<li><strong>基线与现象</strong>：Linux v6.14 EEVDF 默认开启 <code>DELAY_DEQUEUE</code> 后，管道同步唤醒（<code>WF_SYNC</code>）出现远端迁移激增（对应上游 <code>lmbench lat_ctx</code> 回归报告）。</li>
+<li><strong>根因与修复</strong>：延迟出队的睡眠任务在 <code>vlag</code> 耗尽前仍挂在树上并计入 <code>rq-&gt;nr_running</code>，导致 <code>wake_affine_idle()</code> 的 <code>cpu_rq(this_cpu)-&gt;nr_running == 1</code> 判断误以为 <code>this_cpu</code> 上还有其他可运行任务，放弃本地放置而触发远端迁移。<strong>修复</strong>：新增 <code>cfs_h_nr_delayed(rq) = rq-&gt;cfs.h_nr_queued - rq-&gt;cfs.h_nr_runnable</code>，改为判断 <code>(rq-&gt;nr_running - cfs_h_nr_delayed(rq)) == 1</code>。</li>
+<li><strong>实测闭环（<code>burn=1ms, sleep=10ms</code>）</strong>：<ul>
+<li><code>local_pct</code> 从 <code>NO_DELAY_DEQUEUE</code> 均值 <strong>98.7%</strong> 降至 <code>DELAY_DEQUEUE</code> 均值 <strong>92.6%</strong>（<code>-6.1pp</code>，单次 <code>94.8%</code>）；合入补丁后恢复至 <strong>98.7%</strong>。</li>
+<li>同 buffer ftrace 对照：延迟窗口内 <code>child</code> 的 <code>sched_wakeup</code> 从 <code>0 / 158</code>（<strong>100% 远端 CPU3</strong>）反转为 <code>141 / 0</code>（<strong>100% 本地 CPU2</strong>），窗口中位时长由 <code>2581 µs</code> 缩短至 <code>599 µs</code>（<strong>缩短 4.3×</strong>）。</li>
+</ul>
+</li>
+<li><strong>扫参与机理扩展</strong>：完成 11 组 <code>burn</code>&#x2F;<code>sleep</code> 扫参对照，并基于 <code>place_entity()</code> lag 守恒推导解释 <code>vlag</code> 钳位（<code>2 * slice = 5600 µs</code> 拉低全队 <code>V</code>）及 <code>RUN_TO_PARITY</code> &#x2F; <code>protect_slice()</code> 对唤醒相位的调节。</li>
+<li><strong>复现仓库</strong>：<a target="_blank" rel="noopener" href="https://github.com/HAOYZ886/linux-repro-wake-affine-delayed-dequeue">HAOYZ886&#x2F;linux-repro-wake-affine-delayed-dequeue</a>（含基准测试、<code>trace.sh</code>、ftrace 原始日志与交互式相位仿真）。</li>
+</ul>
+<h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-03-03 ，Xuewen Yan 发送了一组补丁，其中一个补丁修复了：因 DELAYED_DEQUEUE 导致 waker 通过 wake_up_sync 唤醒 wakee 时，wakee 仍被迁移到其它 CPU 运行，而非列入 waker 所处的 CPU 的就绪队列。以下是相关提交信息：</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">[RFC PATCH V2 1/3] sched/fair: Fixup-wake_up_sync-vs-DELAYED_DEQUEUE</span><br><span class="line"></span><br><span class="line">Delayed dequeued feature keeps a sleeping task enqueued until its</span><br><span class="line">lag has elapsed. As a result, it stays also visible in rq-&gt;nr_running.</span><br><span class="line">So when in wake_affine_idle(), we should use the real running-tasks</span><br><span class="line">in rq to check whether we should place the wake-up task to</span><br><span class="line">current cpu.</span><br><span class="line">On the other hand, add a helper function to return the nr-delayed.</span><br><span class="line"></span><br><span class="line">Fixes: 152e11f6df29 (&quot;sched/fair: Implement delayed dequeue&quot;)</span><br></pre></td></tr></table></figure>
 
 <blockquote>
@@ -503,7 +514,7 @@
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>57 mins.</span>
+      <span>58 mins.</span>
     </span>
 </div>
 
@@ -514,7 +525,21 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-12-10 ，Peter Zijlstra 在 Linux 内核主线合并了一个提交 704069649b5b (“sched&#x2F;core: Rework sched_class::wakeup_preempt() and rq_modified_*()”) 。</p>
+          <h1 id="TL-DR-核心结论速览"><a href="#TL-DR-核心结论速览" class="headerlink" title="TL;DR 核心结论速览"></a>TL;DR 核心结论速览</h1><ul>
+<li><strong>基线与现象</strong>：Linux v6.19 主线回归 <code>704069649b5b</code>（<code>sched/core</code> <code>wakeup_preempt()</code> 与 <code>rq-&gt;next_class</code> 重构）。使用最小复现器在 QEMU-x86 上测试 512 轮：好树 <code>0/512</code> 超时（总耗时 <code>1115.3 ms</code>），坏树 <code>101/512</code> 超时（总耗时 <code>547895.9 ms</code>，卡满 1s）。</li>
+<li><strong>双路径根因</strong>：<ol>
+<li><strong>Path 1（主回归）</strong>：子线程先绑核迁走后，<code>move_queued_task()</code> 未同步降低空队列的 <code>rq-&gt;next_class</code>（仍残留 <code>fair</code>）；随后父进程 <code>fork</code> 触发 <code>wake_up_new_task()</code> -&gt; <code>wakeup_preempt_fair()</code> 因 <code>WF_FORK</code> 早退，且 <code>p-&gt;sched_class == rq-&gt;next_class</code> 不满足更高类抢占条件，漏发 <code>resched_curr()</code>。<strong>修复</strong>：在 <code>__schedule(SM_IDLE)</code> 空闲路径归位 <code>rq-&gt;next_class = &amp;idle_sched_class</code>（与上游 <code>5324953c06</code> 同向）。</li>
+<li><strong>Path 2（次路径）</strong>：<code>sched_balance_newidle()</code> 无条件将 <code>this_rq-&gt;next_class</code> 从 <code>idle</code> 抬升到 <code>fair</code>；通过自写 <code>idle_kick</code> timer 内核模块实证可独立复现该抬升与丢唤醒路径（上游以 <code>rq_modified_begin()</code> cap 解决）。</li>
+</ol>
+</li>
+<li><strong>负对照与错误修法证伪</strong>：<ul>
+<li><code>scx_qmap -p</code>（<code>sched_ext</code>）下呈现 <code>0/512</code> 超时，<strong>并非修复</strong>，而是因 <code>scx_enabled()</code> 绕过了 <code>__schedule(SM_IDLE)</code> 的短路返回，通过 <code>pick_again</code> 顺带刷新了 <code>next_class</code>；</li>
+<li>构造 6 角色 5-CPU 对抗程序 <code>race_newidle_move</code> + <code>mdelay(50)</code>（命中 <code>43/50</code>）实证：<strong>不能</strong>直接在 <code>move_queued_task()</code> 降级 <code>next_class</code>，否则在 <code>sched_balance_newidle()</code> 解锁窗口期会把仍在队列中的 RT 任务藏在 <code>fair_sched_class</code> 之后，导致 RT 任务不被调度。</li>
+</ul>
+</li>
+<li><strong>复现仓库与仪器</strong>：<a target="_blank" rel="noopener" href="https://github.com/HAOYZ886/linux-repro-next-class-missed-preempt">HAOYZ886&#x2F;linux-repro-next-class-missed-preempt</a>（含好&#x2F;坏树配置、复现代码、<code>fprobe</code>+tracepoints 抓包脚本与 <code>scx_qmap</code> 对照）。</li>
+</ul>
+<h1 id="事件起因"><a href="#事件起因" class="headerlink" title="事件起因"></a>事件起因</h1><p>在 2025-12-10 ，Peter Zijlstra 在 Linux 内核主线合并了一个提交 704069649b5b (“sched&#x2F;core: Rework sched_class::wakeup_preempt() and rq_modified_*()”) 。</p>
 <p>随后，在 2026-02-12 ，Linux 邮件列表出现一封来自于 kernel test robot 的邮件（线程 Message-ID <code>202602122157.4e861298-lkp@intel.com</code>），以下是原文摘录：</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">we found the kernel-selftests.kvm.hardware_disable_test failed consistently upon</span><br><span class="line">this commit but pass on parent. unfortunately, we didn&#x27;t find many useful</span><br><span class="line">information in dmesg. this report is just FYI what we observed in our tests.</span><br><span class="line"></span><br><span class="line">kernel test robot noticed &quot;kernel-selftests.kvm.hardware_disable_test.fail&quot; on:</span><br><span class="line"></span><br><span class="line">commit: 704069649b5bfb7bf1fe32c0281fe9036806a59a (&quot;sched/core: Rework sched_class::wakeup_preempt() and rq_modified_*()&quot;)</span><br><span class="line">https://git.kernel.org/cgit/linux/kernel/git/torvalds/linux.git master</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"># timeout set to 120</span><br><span class="line"># selftests: kvm: hardware_disable_test</span><br><span class="line"># Random seed: 0x6b8b4567</span><br><span class="line">#</span><br><span class="line">not ok 85 selftests: kvm: hardware_disable_test # TIMEOUT 120 seconds</span><br></pre></td></tr></table></figure>
           <!--noindex-->
@@ -586,7 +611,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-14 21:16:42" itemprop="dateModified" datetime="2026-12-14T21:16:42+08:00">2026-12-14</time>
+      <time title="Modified: 2026-12-16 12:41:54" itemprop="dateModified" datetime="2026-12-16T12:41:54+08:00">2026-12-16</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -694,7 +719,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-14 21:10:25" itemprop="dateModified" datetime="2026-12-14T21:10:25+08:00">2026-12-14</time>
+      <time title="Modified: 2026-12-16 12:41:54" itemprop="dateModified" datetime="2026-12-16T12:41:54+08:00">2026-12-16</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -832,9 +857,9 @@
     
     <div class="post-body" itemprop="articleBody">
           <h1 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h1><ol>
-<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485025&idx=1&sn=a04014c04d6d2963641dd8c08883477d&scene=21&poc_token=HK11z2qj01aFj8rOH64mHoyYfafiA_GCKJHx5xKm">Linux内核Kprobe入门</a></li>
-<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485075&idx=1&sn=31cc73b09eb684832cc743abaedcada2&scene=21&poc_token=HHt2z2qjjMMfC1ijymtx191cmLtRbZMp5QhaSAQo">Linux内核Kretprobe入门</a></li>
-<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485383&idx=1&sn=04a5c92022282e6b0631f28688526b31&scene=21&poc_token=HMN1z2qjUslX94kCTSvIlKYpwMaa1utFnZfwugFp">Linux内核Kprobe基本原理分析</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485025&idx=1&sn=a04014c04d6d2963641dd8c08883477d">Linux内核Kprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485075&idx=1&sn=31cc73b09eb684832cc743abaedcada2">Linux内核Kretprobe入门</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=MzkzMTk4OTIwNg==&mid=2247485383&idx=1&sn=04a5c92022282e6b0631f28688526b31">Linux内核Kprobe基本原理分析</a></li>
 <li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/52972315?spm=1001.2014.3001.5502">Linux内核调试技术——kprobe使用与实现</a></li>
 <li><a target="_blank" rel="noopener" href="https://blog.csdn.net/luckyapple1028/article/details/54782659?spm=1001.2014.3001.5502">Linux内核调试技术——kretprobe使用与实现</a></li>
 </ol>
@@ -1336,13 +1361,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

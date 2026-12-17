@@ -185,7 +185,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -313,7 +313,7 @@
 <h2 id="配置-SAMBA-用户"><a href="#配置-SAMBA-用户" class="headerlink" title="配置 SAMBA 用户"></a>配置 SAMBA 用户</h2><p>打开 smb.conf ：</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">sudo</span> vim /etc/samba/smb.conf</span><br></pre></td></tr></table></figure>
 <p>新增以下配置：</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">[username]</span><br><span class="line">        comment = Share <span class="keyword">for</span> ZYH</span><br><span class="line">        available = <span class="built_in">yes</span></span><br><span class="line">        valid <span class="built_in">users</span> = username</span><br><span class="line">        force user = username</span><br><span class="line">        force group = username</span><br><span class="line">        path = /home/username</span><br><span class="line">        public = <span class="built_in">yes</span></span><br><span class="line">        <span class="built_in">read</span> only = no</span><br><span class="line">        writable = <span class="built_in">yes</span></span><br><span class="line">        browseable = <span class="built_in">yes</span></span><br><span class="line">        follow symlinks = <span class="built_in">yes</span></span><br><span class="line">        wide links = <span class="built_in">yes</span></span><br><span class="line">        create mask = 0777</span><br><span class="line">        directory mask = 0777</span><br><span class="line">        security = share</span><br></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">[username]</span><br><span class="line">        comment = Share <span class="keyword">for</span> user</span><br><span class="line">        available = <span class="built_in">yes</span></span><br><span class="line">        valid <span class="built_in">users</span> = username</span><br><span class="line">        force user = username</span><br><span class="line">        force group = username</span><br><span class="line">        path = /home/username</span><br><span class="line">        public = <span class="built_in">yes</span></span><br><span class="line">        <span class="built_in">read</span> only = no</span><br><span class="line">        writable = <span class="built_in">yes</span></span><br><span class="line">        browseable = <span class="built_in">yes</span></span><br><span class="line">        follow symlinks = <span class="built_in">yes</span></span><br><span class="line">        wide links = <span class="built_in">yes</span></span><br><span class="line">        create mask = 0777</span><br><span class="line">        directory mask = 0777</span><br><span class="line">        security = share</span><br></pre></td></tr></table></figure>
 <p>保存退出，重启 SAMBA 即可。</p>
 
     </div>
@@ -388,13 +388,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

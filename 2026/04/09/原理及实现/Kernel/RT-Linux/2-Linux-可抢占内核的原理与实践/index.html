@@ -188,7 +188,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -443,7 +443,7 @@
 <p>注意第 36~37 行，<code>sched_wakeup</code> 与 <code>sched_switch</code> 的时间差仅为微秒级（43962.851809 - 43962.851796 ≈ 3μs），实时抢占有更快的响应能力。</p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>从实践结果看，从任务切换的抖动延迟来说，不同的抢占策略，高优先级线程的抢占延迟也不同。如果采用实时抢占内核，高优先级的任务能够更快地得到执行。<br>但是，”更快”并不代表实时抢占内核就是硬实时内核，实时抢占内核只是提供了尽可能达到硬实时的内核基础。因为实时操作系统的核心特性是确定性，而确定性是由使用场景和需求决定，且最终应用到整个操作系统（包含驱动、中间层和应用程序），并非仅用一个内核来决定的。</p>
 <h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><ul>
-<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=Mzg2OTc0ODAzMw==&mid=2247502494&idx=1&sn=9c564083127e1713e694d6742196919d&chksm=ce9ad6b0f9ed5fa6b769002859c4c0c55fda05e1667d32b759cb4335bb03bd8f3acbaf2e8e62&scene=21&mediaId=wechatarticle_8710008be1a7dad37af47b4b6ed96750_f846bf799c5d56268c47429e75b068cf7303329721909104&openFrom=1#wechat_redirect">理解Linux内核抢占模型（最透彻一篇）</a></li>
+<li><a target="_blank" rel="noopener" href="https://mp.weixin.qq.com/s?__biz=Mzg2OTc0ODAzMw==&mid=2247502494&idx=1&sn=9c564083127e1713e694d6742196919d">理解Linux内核抢占模型（最透彻一篇）</a></li>
 </ul>
 
     </div>
@@ -473,8 +473,8 @@
 
           <div class="post-tags">
               <a href="/tags/Linux/" rel="tag"># Linux</a>
-              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
               <a href="/tags/Ftrace/" rel="tag"># Ftrace</a>
+              <a href="/tags/Kernel/" rel="tag"># Kernel</a>
               <a href="/tags/RTOS/" rel="tag"># RTOS</a>
               <a href="/tags/Preempt/" rel="tag"># Preempt</a>
           </div>
@@ -521,13 +521,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

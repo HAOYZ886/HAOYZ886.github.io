@@ -28,7 +28,7 @@
 <meta property="og:description" content="概述本次改动在 **T153 **平台上启用 pstore 块设备后端，用于在内核发生 panic &#x2F; oops 时，将控制台日志（console）、用户态消息（pmsg）等关键信息持久化写入 eMMC&#x2F;SD 上的专用分区；系统重启后，可通过 pstore 文件系统读回上一次崩溃的现场日志，辅助定位疑难死机问题。">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2026-08-08T16:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-14T13:20:22.418Z">
+<meta property="article:modified_time" content="2026-12-16T04:41:54.344Z">
 <meta property="article:author" content="Calon Zhang">
 <meta property="article:tag" content="Allwinner">
 <meta property="article:tag" content="Linux">
@@ -188,7 +188,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -274,7 +274,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-14 21:20:22" itemprop="dateModified" datetime="2026-12-14T21:20:22+08:00">2026-12-14</time>
+      <time title="Modified: 2026-12-16 12:41:54" itemprop="dateModified" datetime="2026-12-16T12:41:54+08:00">2026-12-16</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -495,7 +495,7 @@
 
 <p>由于我把 pstore 分区描述追加在 sys_partition.fex 文件尾部，再结合可知 UDISK 分区是存储器的剩余空闲空间的分区，所以可知 pstore 分区是 &#x2F;dev&#x2F;mmcblk0p13 ，对应的设备号为：259, 5 。这个设备号需要记住，后续在填写内核参数时用到。</p>
 <h3 id="挂载-pstore-文件系统"><a href="#挂载-pstore-文件系统" class="headerlink" title="挂载 pstore 文件系统"></a>挂载 pstore 文件系统</h3><p>在 SDK 根目录打开文件：</p>
-<p><code>buildroot/buildroot-202205/embedsky/rootfs_overlay/etc/fstab</code></p>
+<p><code>buildroot/buildroot-202205/&lt;vendor&gt;/rootfs_overlay/etc/fstab</code></p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">pstore    /sys/fs/pstore    pstore    defaults    0    0</span><br></pre></td></tr></table></figure>
 
 <p>开机自动挂载 pstore 文件系统，用户态可直接在 <code>/sys/fs/pstore/</code> 读取上次崩溃落盘的日志。</p>
@@ -935,13 +935,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

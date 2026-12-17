@@ -20,12 +20,12 @@
 
 <script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
 
-    <meta name="description" content="前言本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。">
+    <meta name="description" content="前言本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。  注：本文主体保留了当时项目调试的原始实现与仪器数据；文末附 2026-12 事后复盘与安全&#x2F;并发勘误，重点修">
 <meta property="og:type" content="blog">
 <meta property="og:title" content="T536 - LocalBus到FPGA到AD7616的调优">
 <meta property="og:url" content="http://example.com/2026/02/11/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/index.html">
 <meta property="og:site_name" content="Calon&#39;s Blog">
-<meta property="og:description" content="前言本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。">
+<meta property="og:description" content="前言本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。  注：本文主体保留了当时项目调试的原始实现与仪器数据；文末附 2026-12 事后复盘与安全&#x2F;并发勘误，重点修">
 <meta property="og:locale" content="en_US">
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/1769573297065-84b7dfd8-0320-413c-9447-7433ad90a916.png">
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/1769573322240-435a5459-de97-4990-85e0-71fa14fea14e.png">
@@ -41,7 +41,7 @@
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/1769648863412-a309332f-53e2-4c57-87a1-9edb24fcfce8.png">
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/T536-LocalBus%E5%88%B0FPGA%E5%88%B0AD7616%E7%9A%84%E8%B0%83%E4%BC%98/1769595029354-65d3a195-7b3e-40c3-9898-3d281952e4d7.png">
 <meta property="article:published_time" content="2026-02-10T16:00:00.000Z">
-<meta property="article:modified_time" content="2026-02-10T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T16:00:00.000Z">
 <meta property="article:author" content="Calon Zhang">
 <meta property="article:tag" content="Allwinner">
 <meta property="article:tag" content="Drivers">
@@ -176,7 +176,7 @@
       <div class="sidebar-panel-container">
         <!--noindex-->
         <div class="post-toc-wrap sidebar-panel">
-            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#AD7616%E7%9A%84%E6%9E%81%E9%99%90%E9%80%9F%E7%8E%87"><span class="nav-number">2.</span> <span class="nav-text">AD7616的极限速率</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9E%81%E9%99%90%E9%80%9F%E7%8E%87"><span class="nav-number">2.1.</span> <span class="nav-text">极限速率</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A2%9D%E5%A4%96%E9%99%90%E5%88%B6"><span class="nav-number">2.2.</span> <span class="nav-text">额外限制</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%B5%8B%E8%AF%95%E6%80%A7%E8%83%BD"><span class="nav-number">2.3.</span> <span class="nav-text">测试性能</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AE%9E%E4%BE%8B%E4%BB%A3%E7%A0%81"><span class="nav-number">2.3.1.</span> <span class="nav-text">实例代码</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%93%E6%9E%9C%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.2.</span> <span class="nav-text">结果验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%81%AB%E7%84%B0%E5%9B%BE%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.3.</span> <span class="nav-text">火焰图验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%A4%BA%E6%B3%A2%E5%99%A8%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.4.</span> <span class="nav-text">示波器验证</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%BC%82%E6%AD%A5IO"><span class="nav-number">3.</span> <span class="nav-text">异步IO</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E6%8B%AC"><span class="nav-number">3.1.</span> <span class="nav-text">概括</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%AE%9E%E7%8E%B0%E9%9A%BE%E7%82%B9"><span class="nav-number">3.2.</span> <span class="nav-text">实现难点</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%AE%9E%E7%8E%B0%E7%BB%86%E8%8A%82"><span class="nav-number">3.3.</span> <span class="nav-text">实现细节</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%9D%E5%A7%8B%E5%8C%96"><span class="nav-number">3.3.1.</span> <span class="nav-text">初始化</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%90%8C%E6%AD%A5%E6%9C%BA%E5%88%B6"><span class="nav-number">3.3.2.</span> <span class="nav-text">同步机制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E9%87%87%E9%9B%86%EF%BC%88%E5%86%85%E6%A0%B8%E7%BA%BF%E7%A8%8B%EF%BC%89"><span class="nav-number">3.3.3.</span> <span class="nav-text">数据采集（内核线程）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E8%8E%B7%E5%8F%96%EF%BC%88%E7%94%A8%E6%88%B7%E8%BF%9B%E7%A8%8B%EF%BC%89"><span class="nav-number">3.3.4.</span> <span class="nav-text">数据获取（用户进程）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E5%B1%8F%E9%9A%9C%E8%AF%B4%E6%98%8E"><span class="nav-number">3.3.5.</span> <span class="nav-text">内存屏障说明</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95"><span class="nav-number">3.4.</span> <span class="nav-text">性能测试</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%93%E6%9E%9C%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.1.</span> <span class="nav-text">结果验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%81%AB%E7%84%B0%E5%9B%BE%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.2.</span> <span class="nav-text">火焰图验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%A4%BA%E6%B3%A2%E5%99%A8%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.3.</span> <span class="nav-text">示波器验证</span></a></li></ol></li></ol></li></ol></div>
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#AD7616%E7%9A%84%E6%9E%81%E9%99%90%E9%80%9F%E7%8E%87"><span class="nav-number">2.</span> <span class="nav-text">AD7616的极限速率</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9E%81%E9%99%90%E9%80%9F%E7%8E%87"><span class="nav-number">2.1.</span> <span class="nav-text">极限速率</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%A2%9D%E5%A4%96%E9%99%90%E5%88%B6"><span class="nav-number">2.2.</span> <span class="nav-text">额外限制</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%B5%8B%E8%AF%95%E6%80%A7%E8%83%BD"><span class="nav-number">2.3.</span> <span class="nav-text">测试性能</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AE%9E%E4%BE%8B%E4%BB%A3%E7%A0%81"><span class="nav-number">2.3.1.</span> <span class="nav-text">实例代码</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%93%E6%9E%9C%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.2.</span> <span class="nav-text">结果验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%81%AB%E7%84%B0%E5%9B%BE%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.3.</span> <span class="nav-text">火焰图验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%A4%BA%E6%B3%A2%E5%99%A8%E9%AA%8C%E8%AF%81"><span class="nav-number">2.3.4.</span> <span class="nav-text">示波器验证</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%BC%82%E6%AD%A5IO"><span class="nav-number">3.</span> <span class="nav-text">异步IO</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E6%8B%AC"><span class="nav-number">3.1.</span> <span class="nav-text">概括</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%AE%9E%E7%8E%B0%E9%9A%BE%E7%82%B9"><span class="nav-number">3.2.</span> <span class="nav-text">实现难点</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%AE%9E%E7%8E%B0%E7%BB%86%E8%8A%82"><span class="nav-number">3.3.</span> <span class="nav-text">实现细节</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%9D%E5%A7%8B%E5%8C%96"><span class="nav-number">3.3.1.</span> <span class="nav-text">初始化</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%90%8C%E6%AD%A5%E6%9C%BA%E5%88%B6"><span class="nav-number">3.3.2.</span> <span class="nav-text">同步机制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E9%87%87%E9%9B%86%EF%BC%88%E5%86%85%E6%A0%B8%E7%BA%BF%E7%A8%8B%EF%BC%89"><span class="nav-number">3.3.3.</span> <span class="nav-text">数据采集（内核线程）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%B0%E6%8D%AE%E8%8E%B7%E5%8F%96%EF%BC%88%E7%94%A8%E6%88%B7%E8%BF%9B%E7%A8%8B%EF%BC%89"><span class="nav-number">3.3.4.</span> <span class="nav-text">数据获取（用户进程）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E5%B1%8F%E9%9A%9C%E8%AF%B4%E6%98%8E"><span class="nav-number">3.3.5.</span> <span class="nav-text">内存屏障说明</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95"><span class="nav-number">3.4.</span> <span class="nav-text">性能测试</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%93%E6%9E%9C%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.1.</span> <span class="nav-text">结果验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%81%AB%E7%84%B0%E5%9B%BE%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.2.</span> <span class="nav-text">火焰图验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%A4%BA%E6%B3%A2%E5%99%A8%E9%AA%8C%E8%AF%81-1"><span class="nav-number">3.4.3.</span> <span class="nav-text">示波器验证</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%E4%B8%8E%E5%AE%89%E5%85%A8-%E5%B9%B6%E5%8F%91%E5%8B%98%E8%AF%AF"><span class="nav-number">4.</span> <span class="nav-text">事后复盘与安全&#x2F;并发勘误</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%86%85%E6%A0%B8-Slab-%E9%A1%B5%E8%B6%8A%E7%95%8C%E6%9A%B4%E9%9C%B2%E9%A3%8E%E9%99%A9%EF%BC%88kzalloc-remap-pfn-range%EF%BC%89"><span class="nav-number">4.1.</span> <span class="nav-text">1. 内核 Slab 页越界暴露风险（kzalloc + remap_pfn_range）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-ARM64-%E5%BC%B1%E5%86%85%E5%AD%98%E5%BA%8F%E4%B8%8B-SPSC-%E5%B1%8F%E9%9A%9C%E4%BD%8D%E7%BD%AE%E5%8F%8D%E7%BD%AE%E4%B8%8E%E7%B4%A2%E5%BC%95%E5%9B%9E%E7%BB%95%E9%97%AE%E9%A2%98"><span class="nav-number">4.2.</span> <span class="nav-text">2. ARM64 弱内存序下 SPSC 屏障位置反置与索引回绕问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E4%B8%A2%E5%94%A4%E9%86%92%E7%AB%9E%E6%80%81%E4%B8%8E-poll-%E5%88%A4%E6%8D%AE%E8%80%A6%E5%90%88"><span class="nav-number">4.3.</span> <span class="nav-text">3. 丢唤醒竞态与 poll() 判据耦合</span></a></li></ol></li></ol></div>
         </div>
         <!--/noindex-->
 
@@ -202,7 +202,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -285,6 +285,13 @@
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-17 00:00:00" itemprop="dateModified" datetime="2026-12-17T00:00:00+08:00">2026-12-17</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
       <span class="post-meta-item-text">In</span>
@@ -300,14 +307,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>3.2k</span>
+      <span>4.5k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>12 mins.</span>
+      <span>16 mins.</span>
     </span>
 </div>
 
@@ -318,6 +325,9 @@
     
     
     <div class="post-body" itemprop="articleBody"><h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文档的主要调优对象是AD7616的极限采集速率，以及在软件系统层面对数据采集和解析的解耦实现（异步IO），尽可能地“压榨”该采集管道（LocalBus-&gt;FPGA-&gt;AD7616）的性能，使得应用进程在规定时间内，能快速地获取到数据并解析，仅专注解析数据即可。</p>
+<blockquote>
+<p>注：本文主体保留了当时项目调试的原始实现与仪器数据；文末附 <a href="#%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%E4%B8%8E%E5%AE%89%E5%85%A8-%E5%B9%B6%E5%8F%91%E5%8B%98%E8%AF%AF">2026-12 事后复盘与安全&#x2F;并发勘误</a>，重点修正了 ARM64 SPSC 内存序、<code>kzalloc</code> <code>remap_pfn_range</code> 安全隐患及 <code>completion</code>&#x2F;<code>poll</code> 丢唤醒竞态。</p>
+</blockquote>
 <span id="more"></span>
 
 <h1 id="AD7616的极限速率"><a href="#AD7616的极限速率" class="headerlink" title="AD7616的极限速率"></a>AD7616的极限速率</h1><h2 id="极限速率"><a href="#极限速率" class="headerlink" title="极限速率"></a>极限速率</h2><p>在该采集管道中，AD7616并行传输的最大时钟频率是 33MHz ，这是结合 FPGA 的实现确定的。见以下并行读操作的时序图：<!-- 这是一张图片，ocr 内容为： --></p>
@@ -466,13 +476,56 @@
 <h3 id="火焰图验证-1"><a href="#火焰图验证-1" class="headerlink" title="火焰图验证"></a>火焰图验证</h3><!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/原理及实现/Drivers/T536-LocalBus到FPGA到AD7616的调优/1769648863412-a309332f-53e2-4c57-87a1-9edb24fcfce8.png"></div>
 
-<p><a target="_blank" rel="noopener" href="https://embedsky-rd.yuque.com/attachments/yuque/0/2026/svg/43240359/1769648949044-7f9b4bf7-82fd-4065-8260-84d7593e35b3.svg">perf.svg</a></p>
-<p>结合《<a href="#JROBM">额外限制</a>》可知，采集速率的被限制在主动延迟等待。</p>
+<p>结合上文《<a href="#%E9%A2%9D%E5%A4%96%E9%99%90%E5%88%B6">额外限制</a>》可知，采集速率被限制在主动延迟等待。</p>
 <h3 id="示波器验证-1"><a href="#示波器验证-1" class="headerlink" title="示波器验证"></a>示波器验证</h3><p>量 AD7616 CONVST IO 的波形来确认采集数据的速率，一个 CONVST 对应 32 字节：</p>
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/原理及实现/Drivers/T536-LocalBus到FPGA到AD7616的调优/1769595029354-65d3a195-7b3e-40c3-9898-3d281952e4d7.png"></div>
 
 <p>注意，采集数据的代码实现并没有忙等待采集完成，而是使用睡眠等待，所以周期较长。</p>
+<h1 id="事后复盘与安全-并发勘误"><a href="#事后复盘与安全-并发勘误" class="headerlink" title="事后复盘与安全&#x2F;并发勘误"></a>事后复盘与安全&#x2F;并发勘误</h1><blockquote>
+<p>2026-12 回看这段当时为追赶板级联调进度写出的异步环形缓冲区代码，底层存在几处必须点明并修正的内核安全、ARM64 弱内存序与并发竞态缺陷：</p>
+</blockquote>
+<h2 id="1-内核-Slab-页越界暴露风险（kzalloc-remap-pfn-range）"><a href="#1-内核-Slab-页越界暴露风险（kzalloc-remap-pfn-range）" class="headerlink" title="1. 内核 Slab 页越界暴露风险（kzalloc + remap_pfn_range）"></a>1. 内核 Slab 页越界暴露风险（<code>kzalloc</code> + <code>remap_pfn_range</code>）</h2><ul>
+<li><strong>原实现问题</strong>：<ol>
+<li><code>lbc_dev-&gt;fifo_rx</code> 由 <code>kzalloc(sizeof(struct lbc_fifo), GFP_KERNEL)</code> 分配，随后在 <code>lbc_mmap()</code> 中直接将 <code>virt_to_pfn(lbc_dev-&gt;fifo_rx)</code> 以 <code>PROT_READ | PROT_WRITE</code> 映射给用户态。因为 <code>remap_pfn_range()</code> 的粒度是整页（4KB），这会把与 <code>fifo_rx</code> 共享同一 slab 页的其它内核对象一并暴露给用户态任意读写，属于高危内存安全隐患；</li>
+<li><code>put_user(sizeof(*exp), &amp;exp-&gt;entrie_size)</code> 传错了结构体大小，且 <code>mmap()</code> 状态依靠有状态的 <code>lbc_dev-&gt;dma_mmap_dir</code> 在 <code>ioctl</code> 与 <code>mmap</code> 之间传递，不具备重入安全性；用户态对 <code>mmap()</code> 返回值判断 <code>if (buffer &lt;= 0)</code> 也不规范（失败应判 <code>== MAP_FAILED</code>）；</li>
+<li>映射 <code>dma_alloc_coherent()</code> 缓冲区时直接强设 <code>pgprot_noncached()</code>（ARM64 上对应 <code>Device-nGnRnE</code>），可能与内核侧 <code>Normal Non-Cacheable</code> 一致性映射产生内存属性冲突。</li>
+</ol>
+</li>
+<li><strong>正确改法</strong>：<ul>
+<li>描述符元信息单独分配一整页清零页（<code>__get_free_page(GFP_KERNEL | __GFP_ZERO)</code>），<code>lbc_mmap()</code> 中强制校验 <code>vma-&gt;vm_end - vma-&gt;vm_start == PAGE_SIZE</code>；</li>
+<li>用 <code>vma-&gt;vm_pgoff</code> 区分映射区域（如 <code>pgoff == 0</code> 映射描述符页，<code>pgoff == 1</code> 映射 DMA 数据缓冲区），彻底移除有状态的 <code>dma_mmap_dir</code>；</li>
+<li>DMA 数据缓冲区的映射优先使用内核标准 <code>dma_mmap_coherent(lbc_dev-&gt;dev, vma, lbc_dev-&gt;dma_rx_buffer, lbc_dev-&gt;dma_rx_buffer_phy, size)</code>，由 DMA 框架保证页表属性与内核一致；用户态判错改为 <code>if (buffer == MAP_FAILED)</code>。</li>
+</ul>
+</li>
+</ul>
+<h2 id="2-ARM64-弱内存序下-SPSC-屏障位置反置与索引回绕问题"><a href="#2-ARM64-弱内存序下-SPSC-屏障位置反置与索引回绕问题" class="headerlink" title="2. ARM64 弱内存序下 SPSC 屏障位置反置与索引回绕问题"></a>2. ARM64 弱内存序下 SPSC 屏障位置反置与索引回绕问题</h2><ul>
+<li><strong>原实现问题</strong>：<ol>
+<li><strong>屏障方向放反</strong>：ARM64 为弱内存序架构。原代码在发布 <code>in</code>&#x2F;<code>out</code>（<code>lbc_fifo_advance_in()</code> L557、<code>_lbc_fifo_advance_out()</code> L540）<strong>之后</strong>才调用 <code>smp_mb()</code>，拦不住 CPU&#x2F;编译器把“更新 <code>in</code>”重排到“DMA&#x2F;缓冲区数据写入可见”之前；而在 <code>lbc_fifo_empty()</code> &#x2F; <code>lbc_fifo_unused()</code> 读取索引<strong>之前</strong>调用 <code>smp_mb()</code>，也拦不住读取下标后处理器乱序预读 <code>fifo-&gt;data</code>；</li>
+<li><strong>跨空间宏误用与撕裂风险</strong>：用户态代码不能直接调用内核宏 <code>smp_mb()</code>；且第 562 行“<code>&quot;memory&quot;</code> 约束可替代 <code>volatile</code>”的说法不严谨——<code>&quot;memory&quot;</code> 只禁止跨越屏障的代码重排，不能替代 <code>READ_ONCE</code>&#x2F;<code>WRITE_ONCE</code> 防止单次加载&#x2F;存储被编译器撕裂或合并；</li>
+<li><strong>索引回绕下溢与缺 <code>return</code></strong>：<code>lbc_fifo_unused()</code>（L533）缺少 <code>return</code> 关键字；且 <code>in</code>&#x2F;<code>out</code> 推进时直接做了 <code>&amp; fifo-&gt;mask</code> 取模，一旦发生回绕（<code>in &lt; out</code>），无符号减法 <code>(fifo-&gt;in - fifo-&gt;out)</code> 会发生下溢。</li>
+</ol>
+</li>
+<li><strong>正确改法</strong>（<code>kfifo</code> 式无取模单调下标 + 标准 Acquire&#x2F;Release 配对，要求缓冲区大小为 2 的幂且总项数 <code>size = mask + 1</code>）：</li>
+</ul>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* 内核侧（生产者）：先写数据再 store-release 发布 in；load-acquire 读 out */</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">unsigned</span> <span class="type">int</span> <span class="title function_">lbc_fifo_unused</span><span class="params">(<span class="keyword">struct</span> lbc_fifo *fifo)</span></span><br><span class="line">&#123;</span><br><span class="line">	u32 out = smp_load_acquire(&amp;fifo-&gt;out);</span><br><span class="line">	u32 in  = READ_ONCE(fifo-&gt;in);</span><br><span class="line">	<span class="keyword">return</span> (fifo-&gt;mask + <span class="number">1</span>) - (in - out);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">lbc_fifo_advance_in</span><span class="params">(<span class="keyword">struct</span> lbc_fifo *fifo)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="comment">/* 确保 DMA/缓冲区写入先于 in 的发布对消费者可见 */</span></span><br><span class="line">	smp_store_release(&amp;fifo-&gt;in, READ_ONCE(fifo-&gt;in) + <span class="number">1</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* 用户态（消费者，C11 原子内置）：load-acquire 读 in；读完数据后 store-release 发布 out */</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">int</span> <span class="title function_">lbc_fifo_empty</span><span class="params">(<span class="keyword">struct</span> lbc_fifo *fifo)</span></span><br><span class="line">&#123;</span><br><span class="line">	<span class="type">uint32_t</span> in  = __atomic_load_n(fifo-&gt;in, __ATOMIC_ACQUIRE);</span><br><span class="line">	<span class="type">uint32_t</span> out = *fifo-&gt;out;</span><br><span class="line">	<span class="keyword">return</span> in == out;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> _lbc_fifo_advance_out(<span class="keyword">struct</span> lbc_fifo *fifo)</span><br><span class="line">&#123;</span><br><span class="line">	<span class="comment">/* 确保 data[out] 读取先于 out 的更新对生产者可见 */</span></span><br><span class="line">	__atomic_store_n(fifo-&gt;out, *fifo-&gt;out + <span class="number">1</span>, __ATOMIC_RELEASE);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>注：取真实下标时再做 <code>idx &amp; fifo-&gt;mask</code>；<code>u32</code> &#x2F; <code>uint32_t</code> 单调递增时只要缓冲区长度是 2 的幂，<code>(in - out)</code> 在无符号自然溢出下依然恒等于已用槽位数。</p>
+</blockquote>
+<h2 id="3-丢唤醒竞态与-poll-判据耦合"><a href="#3-丢唤醒竞态与-poll-判据耦合" class="headerlink" title="3. 丢唤醒竞态与 poll() 判据耦合"></a>3. 丢唤醒竞态与 <code>poll()</code> 判据耦合</h2><ul>
+<li><strong>原实现问题</strong>：<ol>
+<li><strong>典型丢唤醒窗口</strong>：内核线程在 <code>lbc_fifo_get_free_index() &lt; 0</code> 后调用 <code>reinit_completion()</code> + <code>wait_for_completion()</code>。若此时用户态刚好消费完数据并调用 <code>CMD_DMA_FIFO_RX_WAKEUP</code> 执行了 <code>complete()</code>，而内核线程还没跑到 <code>reinit_completion()</code>，就会把这次唤醒彻底吞掉并永久挂死；</li>
+<li><strong><code>poll()</code> 判据与发布时序竞态</strong>：<code>sunxi_lbc_poll()</code> 判断的是 <code>lbc_dev-&gt;dma_result == TRANS_COMPLETED</code>，而不是 <code>!lbc_fifo_empty(fifo)</code>。这不仅会和内核线程重置 <code>dma_result = TRANS_NONE</code> 竞争，且 <code>sunxi_lbc_handler()</code> 唤醒 <code>dma_wait</code> 发生在内核线程调用 <code>lbc_fifo_advance_in()</code> 更新 <code>in</code> 之前，用户态被唤醒时可能读到空槽；</li>
+<li><strong>返回类型截断</strong>：<code>lbc_fifo_get_free_index()</code> 声明返回 <code>u32</code> 却 <code>return -1</code>，调用方用 <code>int off</code> 接收再判 <code>off &lt; 0</code> 依赖隐式转换。</li>
+</ol>
+</li>
+<li><strong>正确改法</strong>：<ul>
+<li>废弃 <code>completion</code>，改用 <code>wait_queue_head_t free_wq</code> + 条件等待 <code>wait_event_interruptible(lbc_dev-&gt;free_wq, kthread_should_stop() || lbc_fifo_unused(lbc_dev-&gt;fifo_rx) &gt; 0)</code>，由 <code>CMD_DMA_FIFO_RX_WAKEUP</code> 调用 <code>wake_up_interruptible(&amp;lbc_dev-&gt;free_wq)</code>；</li>
+<li><code>sunxi_lbc_poll()</code> 改为等待并检查 <code>!lbc_fifo_empty(lbc_dev-&gt;fifo_rx)</code>，且改为在内核线程 <code>lbc_fifo_advance_in()</code> 发布新数据<strong>之后</strong>再去唤醒用户态 <code>dma_wait</code>；</li>
+<li><code>lbc_fifo_get_free_index()</code> 返回类型改为 <code>int</code>（或 <code>ssize_t</code>）。</li>
+</ul>
+</li>
+</ul>
 
     </div>
 
@@ -549,13 +602,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

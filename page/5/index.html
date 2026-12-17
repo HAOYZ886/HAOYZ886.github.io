@@ -180,7 +180,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -679,6 +679,13 @@
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">Edited on</span>
+      <time title="Modified: 2026-12-17 00:00:00" itemprop="dateModified" datetime="2026-12-17T00:00:00+08:00">2026-12-17</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
       <span class="post-meta-item-text">In</span>
@@ -694,14 +701,14 @@
         <i class="far fa-file-word"></i>
       </span>
       <span class="post-meta-item-text">Word count in article: </span>
-      <span>1.5k</span>
+      <span>2k</span>
     </span>
     <span class="post-meta-item" title="Reading time">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>5 mins.</span>
+      <span>7 mins.</span>
     </span>
 </div>
 
@@ -712,9 +719,12 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          <h2 id="硬件说明"><a href="#硬件说明" class="headerlink" title="硬件说明"></a>硬件说明</h2><p><strong>FPGA型号：<font style="color:rgb(0,0,0);">EG4X</font></strong></p>
+          <h2 id="硬件说明"><a href="#硬件说明" class="headerlink" title="硬件说明"></a>硬件说明</h2><p><strong>FPGA型号：EG4X</strong></p>
 <p>该功能是基于安路的从动串行加载模式，FPGA 作为从器件，由 CPU 控制加载位流。可以使用 .bin 或 .rbf 文件配置 FPGA 。</p>
 <p>使用 .bin 文件，则从<strong>每个字节高位</strong>开始往外串行送数据。若使用 .rbf 文件，则从<strong>每个字节低位</strong>开始往外串行送数据。CPU 通过 CCLK、DIN 信号使用串行方式将数据写入 FPGA 。芯片在每个 CCLK 的<strong>上升沿</strong>接收数据，数据接收完成后，DONE 拉高表示配置完成，如果配置过程中出错，FPGA 会将 INIT_B 信号拉低。</p>
+<blockquote>
+<p>注：本文主体保留了早期调试驱动的原始记录；文末附 <a href="#%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%E4%B8%8E%E7%A8%B3%E5%AE%9A%E6%80%A7%E5%8B%98%E8%AF%AF">2026-12 事后复盘与稳定性勘误</a>，重点指出 <code>local_irq_save()</code> 关中断过长与错误路径漏恢复、<code>&lt;= buf_bits</code> 越界读及耗时单位笔误问题。</p>
+</blockquote>
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/2025/06/20/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Drivers/Linux-%E7%83%A7%E5%BD%95%E5%AE%89%E8%B7%AFFPGA%E5%9B%BA%E4%BB%B6%E9%A9%B1%E5%8A%A8/#more" rel="contents">
@@ -784,7 +794,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-07-07 10:31:23" itemprop="dateModified" datetime="2026-07-07T10:31:23+08:00">2026-07-07</time>
+      <time title="Modified: 2026-12-17 12:33:29" itemprop="dateModified" datetime="2026-12-17T12:33:29+08:00">2026-12-17</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -810,7 +820,7 @@
         <i class="far fa-clock"></i>
       </span>
       <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>3:34</span>
+      <span>3:35</span>
     </span>
 </div>
 
@@ -821,7 +831,13 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          有东西被加密了, 请输入密码查看
+          <h2 id="TL-DR-核心内容速览"><a href="#TL-DR-核心内容速览" class="headerlink" title="TL;DR 核心内容速览"></a>TL;DR 核心内容速览</h2><ul>
+<li><strong>基线与定位</strong>：基于 <strong>Linux 6.1.55</strong>（结合 IMX8MP <code>display-subsystem</code> 实战），配备 <strong>15+ 张原创 draw.io 架构与时序图</strong>，系统拆解 DRM 从内核初始化到用户态显示合成的全链路。</li>
+<li><strong>对象与并发底座</strong>：剖析 <code>drmm</code> 托管生命周期（热插拔安全释放）、<code>drm_modeset_lock</code>（基于 <code>ww-mutex</code> 避免多管线 AB-BA 死锁）与 <code>drm_mode_object</code> &#x2F; <code>drm_property</code> &#x2F; <code>drm_xxx_state</code> 事务状态模型。</li>
+<li><strong>Atomic KMS 全流程</strong>：梳理 <code>drm_mode_atomic_ioctl()</code> 校验与提交、<code>drm_bridge</code> 递归总线格式协商（<code>select_bus_fmt_recursive()</code>）、三缓冲 <code>stall_checks()</code> 防撕裂、以及 <code>drm_vblank_crtc</code> 计数与定时关断状态机。</li>
+<li><strong>GEM 与文件抽象</strong>：串联 <code>drm_mm</code> 地址空间管理（含 <code>/sys/kernel/debug/dri/X/mm</code> 调试导出示例）、<code>dumb_buffer</code>、<code>drm_fb_helper</code>（用户态 ioctl 流程的内核态缩影），以及 <code>drm_minor</code> &#x2F; <code>drm_file</code> &#x2F; <code>drm_master</code> 节点与权限模型。</li>
+</ul>
+<h2 id="DEBUG"><a href="#DEBUG" class="headerlink" title="DEBUG"></a>DEBUG</h2><p>如果想要用 DRM DEBUG ，首先要确保当前内核的打印等级是否为 KERN_DEBUG ，如果不是则不能使用 DRM DEBUG 。<br>在 DRM DEBUG 中，额外设置了独属于它自己的打印等级，声明在 enum drm_debug_category from include&#x2F;drm&#x2F;drm_print.h 。里面说明了该 enum 如何使用。在 drm_print.h 内定义了一系列名为 DRM_DEBUG_XXX() 的宏，而且这些宏的核心函数是 __drm_dbg() -&gt; ___drm_dbg() ，其中 ___drm_dbg() 定义在 drivers&#x2F;gpu&#x2F;drm&#x2F;drm_print.c 。<br>另外，还有定义了一系列名为 drm_dbg_xxx() 宏，和 DRM_DEBUG_XXX() 不同的是，它额外需要 drm_device-&gt;dev 来显示当前要显示的设备名，如 IMX8MP 的 display-subsystem 。这一系列宏的核心函数是 drm_dev_dbg() -&gt; __drm_dev_dbg() 。</p>
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/2025/05/28/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/DRM/Linux-%E6%B7%B1%E5%85%A5%E7%90%86%E8%A7%A3DRM/#more" rel="contents">
@@ -1281,13 +1297,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

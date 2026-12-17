@@ -37,7 +37,7 @@
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946945845-64769f68-62bb-49ae-b9d3-4cee6a6c0840.png">
 <meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791947013258-663614b5-0349-454d-a0b9-fcef6347b41b.png">
 <meta property="article:published_time" content="2026-10-16T16:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-14T13:10:25.636Z">
+<meta property="article:modified_time" content="2026-12-16T04:41:54.343Z">
 <meta property="article:author" content="Calon Zhang">
 <meta property="article:tag" content="Allwinner">
 <meta property="article:tag" content="Linux">
@@ -197,7 +197,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -283,7 +283,7 @@
         <i class="far fa-calendar-check"></i>
       </span>
       <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-14 21:10:25" itemprop="dateModified" datetime="2026-12-14T21:10:25+08:00">2026-12-14</time>
+      <time title="Modified: 2026-12-16 12:41:54" itemprop="dateModified" datetime="2026-12-16T12:41:54+08:00">2026-12-16</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -366,10 +366,10 @@
 <div align="center"><img src="/images/原理及实现/Kernel/T536 根文件系统OverlayFS/1791949743787-63a3ca77-4547-4655-90a4-e8009c3f395a.png"></div>
 
 <p>这是因为 &#x2F;etc&#x2F;inittab 由 &#x2F;init 执行，但 preinit 已经执行了对应的挂载操作，所以无需再重新挂载。</p>
-<h2 id="分区表配置"><a href="#分区表配置" class="headerlink" title="分区表配置"></a>分区表配置</h2><p>在分区表文件中，如在 <code>device/config/chips/t536/configs/TQ536_CoreB/buildroot/sys_partition.fex</code> ，把根文件系统的镜像文件改为  Squash FS 格式的镜像文件，并新增一个空分区，一键烧录后会初始化为 ext4 文件系统，来作为 Overlay FS 的 Upper 层和 Work 层。</p>
+<h2 id="分区表配置"><a href="#分区表配置" class="headerlink" title="分区表配置"></a>分区表配置</h2><p>在分区表文件中，如在 <code>device/config/chips/t536/configs/&lt;board&gt;/buildroot/sys_partition.fex</code> ，把根文件系统的镜像文件改为  Squash FS 格式的镜像文件，并新增一个空分区，一键烧录后会初始化为 ext4 文件系统，来作为 Overlay FS 的 Upper 层和 Work 层。</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">[partition]</span><br><span class="line">    name         = rootfs</span><br><span class="line">    size         = 3145728</span><br><span class="line">    downloadfile = &quot;rootfs-squash.fex&quot;</span><br><span class="line">    user_type    = 0x8000</span><br><span class="line"></span><br><span class="line">[partition]</span><br><span class="line">    name         = rootfs_data</span><br><span class="line">    size         = 1048576	;512MB</span><br><span class="line">    user_type    = 0x8000</span><br></pre></td></tr></table></figure>
 
-<h2 id="更改内核参数init"><a href="#更改内核参数init" class="headerlink" title="更改内核参数init="></a>更改内核参数<code>init=</code></h2><p>在 <code>device/config/chips/t536/configs/TQ536_CoreB/buildroot/env.cfg</code> ，把内核参数 <code>init=</code>改为：</p>
+<h2 id="更改内核参数init"><a href="#更改内核参数init" class="headerlink" title="更改内核参数init="></a>更改内核参数<code>init=</code></h2><p>在 <code>device/config/chips/t536/configs/&lt;board&gt;/buildroot/env.cfg</code> ，把内核参数 <code>init=</code>改为：</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">init=/sbin/preinit</span><br></pre></td></tr></table></figure>
 
 <h2 id="新增文件preinit"><a href="#新增文件preinit" class="headerlink" title="新增文件preinit"></a>新增文件preinit</h2><p>由 preinit 负责引导根文件系统启动，当 OverlayFS 挂载完成后，执行 &#x2F;init ：</p>
@@ -508,13 +508,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

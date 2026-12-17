@@ -214,7 +214,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -365,7 +365,7 @@
 <li><code>drivers/net/ethernet/ti/icssg/icssg_prueth.c:140</code> 的网卡靠它启动 PRU ；</li>
 <li><code>drivers/net/wireless/ath/ath12k/ahb.c:857</code> 的无线驱动也在这条路上。</li>
 </ul>
-<p>由此得知，远程核做的是 Linux 做不了的活，而且这个活只能让它来做，而且有相当一部分是有硬实时的需求。<br>对于作者本人来说，目前接触到的项目是与电网相关的，其中有一个需求是，使用远程核去采集遥信和电压电流。这个需求需要硬实时，虽然 Linux 打上实时补丁后具备有硬实时的功能，但是可能无法满足项目所需的硬实时需求。所以说，现在的普遍做法是，Linux 为管理操作系统内核（不使用实时抢占），RTOS 运行在远程核，实时采集数据，并通过 RPMsg（Remoteproc Message）回传到 Linux 。<br>所以从需求主导得知，AMP架构的出现可以说是顺势而为。</p>
+<p>由此得知，远程核做的是 Linux 做不了的活，而且这个活只能让它来做，而且有相当一部分是有硬实时的需求。<br>在工业控制与实时数据采集等典型场景中，常需要由远程核承担确定性硬实时采样任务。虽然 Linux 打上实时补丁后具备较好的实时能力，但仍难以满足部分微秒级硬实时指标。因此，当前的普遍做法是：由 Linux 作为管理操作系统内核（非强实时配置），RTOS 运行在远程核，负责实时采集数据并通过 RPMsg（Remoteproc Message）回传到 Linux。<br>所以从需求主导得知，AMP架构的出现可以说是顺势而为。</p>
 <h2 id="应用场景举例"><a href="#应用场景举例" class="headerlink" title="应用场景举例"></a>应用场景举例</h2><p>本节使用全志 T 系列 SoC 芯片的架构为例，假设某款 SoC 芯片的 CPU 核心参数为：4个ARMv8-Cortex-A55 + 一个RiscV-E907 ，内部有控制 E907 核启动的主控（后续称为 E907_CFG ）。A55 核可通过该主控去启动 E907 ，对应的硬件原理如下图所示：</p>
 <div align=center><img src="/images/原理及实现/Kernel/Linux-Remoteproc框架分析与实践/remoteproc-struct-between-arm_and_riscv.drawio.png"></div>
 
@@ -1400,9 +1400,9 @@
           <div class="post-tags">
               <a href="/tags/Linux/" rel="tag"># Linux</a>
               <a href="/tags/Kernel/" rel="tag"># Kernel</a>
-              <a href="/tags/mailbox/" rel="tag"># mailbox</a>
-              <a href="/tags/remoteproc/" rel="tag"># remoteproc</a>
               <a href="/tags/AMP/" rel="tag"># AMP</a>
+              <a href="/tags/remoteproc/" rel="tag"># remoteproc</a>
+              <a href="/tags/mailbox/" rel="tag"># mailbox</a>
           </div>
 
         
@@ -1447,13 +1447,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>

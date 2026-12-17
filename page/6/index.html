@@ -180,7 +180,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
+        <span class="site-state-item-count">88</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -709,7 +709,15 @@
     
     
     <div class="post-body" itemprop="articleBody">
-          有东西被加密了, 请输入密码查看
+          <h1 id="IMX8MP-LOGO-延续"><a href="#IMX8MP-LOGO-延续" class="headerlink" title="IMX8MP LOGO 延续"></a>IMX8MP LOGO 延续</h1><h2 id="思路"><a href="#思路" class="headerlink" title="思路"></a>思路</h2><p>以下是实现思路：</p>
+<ol>
+<li>仅针对驱动改动，而不是框架和子系统。</li>
+<li>尽可能少的改动。因为改动的方式大多数是增加条件判断，必须要兼顾延续之后，这些操作是否能像改动前一样正常执行。另外还需要兼顾硬件操作，访问设备寄存器的操作仅可能的少改动，除非当前的寄存器值，和要更新的寄存器值不一致（导致延续失败）。<ul>
+<li>比如实现延续过程中出现时钟关闭操作，就需要把它屏蔽；</li>
+<li>再比如延续的 ATOMIC_COMMIT 过程中，更新的某个寄存器的值和U-Boot期间设置的一致，就不需要管。</li>
+</ul>
+</li>
+</ol>
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/2024/12/29/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/DRM/Linux-IMX8MP_LOGO%E5%BB%B6%E7%BB%AD(%E7%BB%AD)/#more" rel="contents">
@@ -952,6 +960,106 @@
   
 
   <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/user.png">
+      <meta itemprop="name" content="Calon Zhang">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Calon's Blog">
+      <meta itemprop="description" content="Just for fun.">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Calon's Blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/" class="post-title-link" itemprop="url">推理 MESI 协议的由来</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2024-06-23 00:00:00" itemprop="dateCreated datePublished" datetime="2024-06-23T00:00:00+08:00">2024-06-23</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Hardware/" itemprop="url" rel="index"><span itemprop="name">Hardware</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>2.2k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>8 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="MESI-的作用"><a href="#MESI-的作用" class="headerlink" title="MESI 的作用"></a>MESI 的作用</h2><p>在 SMP 系统内，确保 CPU 之间对同一个内存地址访问时，数据是一致的，是最新的。<br><a target="_blank" rel="noopener" href="https://www.scss.tcd.ie/Jeremy.Jones/VivioJS/caches/MESIHelp.htm">https://www.scss.tcd.ie/Jeremy.Jones/VivioJS/caches/MESIHelp.htm</a></p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
     <link itemprop="mainEntityOfPage" href="http://example.com/2024/06/23/Skill/device/Linux-%E8%B0%83%E8%AF%95i2c%E6%8A%80%E5%B7%A7/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
@@ -1023,106 +1131,6 @@
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/2024/06/23/Skill/device/Linux-%E8%B0%83%E8%AF%95i2c%E6%8A%80%E5%B7%A7/#more" rel="contents">
-                Read more &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/user.png">
-      <meta itemprop="name" content="Calon Zhang">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Calon's Blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/" class="post-title-link" itemprop="url">推理 MESI 协议的由来</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2024-06-23 00:00:00" itemprop="dateCreated datePublished" datetime="2024-06-23T00:00:00+08:00">2024-06-23</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
-      </span>
-      <span class="post-meta-item-text">In</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/Hardware/" itemprop="url" rel="index"><span itemprop="name">Hardware</span></a>
-        </span>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">Word count in article: </span>
-      <span>2.2k</span>
-    </span>
-    <span class="post-meta-item" title="Reading time">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>8 mins.</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h2 id="MESI-的作用"><a href="#MESI-的作用" class="headerlink" title="MESI 的作用"></a>MESI 的作用</h2><p>在 SMP 系统内，确保 CPU 之间对同一个内存地址访问时，数据是一致的，是最新的。<br><a target="_blank" rel="noopener" href="https://www.scss.tcd.ie/Jeremy.Jones/VivioJS/caches/MESIHelp.htm">https://www.scss.tcd.ie/Jeremy.Jones/VivioJS/caches/MESIHelp.htm</a></p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2024/06/23/Hardware/arch/%E6%8E%A8%E7%90%86MESI%E5%8D%8F%E8%AE%AE%E7%9A%84%E7%94%B1%E6%9D%A5/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
@@ -1278,13 +1286,13 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="Word count total">505k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="Reading time total">30:37</span>
   </span>
 </div>
   <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
