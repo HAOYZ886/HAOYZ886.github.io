@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width">
@@ -18,95 +18,95 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
 
-<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+<script class="next-config" data-name="main" type="application/json">{"hostname":"haoyz886.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
 
     <meta name="description" content="DRAM的基础概念DRAM子系统DRAM子系统是我们整个嵌入式系统的核心，由多个硬件和逻辑组件协同工作，实现数据的存储、访问和管理。">
 <meta property="og:type" content="blog">
 <meta property="og:title" content="DRAM基础和调参">
-<meta property="og:url" content="http://example.com/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/index.html">
+<meta property="og:url" content="https://haoyz886.github.io/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/index.html">
 <meta property="og:site_name" content="Calon&#39;s Blog">
 <meta property="og:description" content="DRAM的基础概念DRAM子系统DRAM子系统是我们整个嵌入式系统的核心，由多个硬件和逻辑组件协同工作，实现数据的存储、访问和管理。">
-<meta property="og:locale" content="en_US">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/dram_subsystem.drawio.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/ddr_ip.drawio.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765448747114-46cdccb9-bf2b-4bcb-9dab-27107f66d074.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765448857431-86d1fe0b-8ed0-4ff9-bd12-38911155ba43.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765503893078-2233d422-f899-4c7d-b4a8-3af6279263ae.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765504335258-a37ad846-5690-4916-a8d8-d02484046bdb.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765504604453-a26d8fbe-b329-474b-bff2-122e1bf46bea.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/channel.drawio.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765510677652-92c35043-96ed-450f-9f55-a6654f73aebe.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765510868943-39679b52-5c8a-4b5b-a848-061f3bf73de1.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867510032-cb4c2a80-5442-4ef4-9042-15a0b646c69c.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867754653-126fca0b-083f-4f4e-89ec-90fa6b3f8637.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867771219-3ff5411e-8c1a-4baf-95e2-986f1d11e911.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867813572-b4d49ea4-1286-4153-b107-8e85f430eb6b.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867854484-8c061f7c-32d2-4841-84cf-61274a0fe8b4.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868007918-f68c24e5-37cb-4c14-aaf9-b451d154cad8.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868048738-bf3a48ff-ebfc-41a6-a42b-494df8465ba0.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868240378-82d3bbad-9a0e-4c27-815b-9fc9b75ddc1e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512603954-bb0fe149-d390-4664-a69a-a071cd3f3967.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512617798-5d45e4a1-166e-46d9-ae1a-16cd2cdb71e1.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512641139-8d7991da-ae34-42c9-a89d-6a0137e9cc62.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512652431-fc473e7e-61fb-4ffd-912b-eb4e82bda8e9.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765514497108-3656f74a-f8fb-4e59-addb-03170c46f4c7.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765514543947-5c1a9b2e-70bb-4bb4-91d8-bb155b708001.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868462496-4ffbf9b3-d7c0-4604-aa66-f31630cedd33.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868510742-e9629035-c583-45bd-8fb3-e386e7bc33be.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868574170-a86173ba-ef75-44cf-9ed8-55ac426fdeab.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868602508-41fa1791-37db-4c7f-a449-8797f32636c0.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868717992-6c6b61bc-fb05-49f8-a616-53528782f614.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765869912819-fe3e1631-0ad7-461a-8556-aa21212f7ff0.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765871644363-64c9e8f1-dad1-4dca-8b32-9deea62391fb.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765871655588-665ad244-6d37-4f44-b530-37740b36344e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765873396815-7413cd17-f10f-4553-8894-0f6870600340.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942096690-37abd0d0-2faf-44ac-8494-6a8aa4ba9877.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765873601163-90ff0a97-87cc-46e0-8658-146510975fd1.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942308209-c84f9468-a1cb-47f3-a62a-84d2def5d6a8.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942315800-325da894-2751-4e54-9a59-301c502b95ea.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942381161-acb95985-6ea5-41b9-addb-4a38b9412987.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942383499-cca79ad0-2419-4d66-803a-3b2dc030a982.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876502419-9569c6b3-f648-43e8-91cc-de5fafcdf13d.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876545892-e2b62ecf-13d1-452a-9676-9339b0878dbe.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876588394-5c9a3adc-d602-4cf0-a4a0-249ffa427ada.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876839243-6986de3d-f52c-45bd-a152-6429ddd56b80.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876883686-cb302ddf-55c5-4296-83ce-da9707c7262f.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876907890-a421ab81-6f61-4d91-8a47-d3dd999e16a6.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877065677-7c569c8e-62ed-4ae3-b7dd-2300280358dd.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877095389-1c8e2eb6-694f-4769-aabf-5c4e124e76be.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877113143-410f42f7-2a45-40b3-8672-60b9afc5b187.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877126734-f88f4450-329a-4612-b115-19504c03402b.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877158387-4414a0bb-dff3-4662-8995-4e73a8e9f083.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877167260-8b45b294-b32b-47ed-92f9-236aeca75656.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877348413-61302dc9-2de0-49cf-82df-540dda2be4a8.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877363312-e8a06945-d196-4a8a-99ad-225725a6b1a6.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451339318-34a87985-97da-471f-a101-7ac9c6c400f2.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451542987-b15e406a-237e-48a4-bee5-c87b102cd5db.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451647273-735c615f-3d37-4e4e-b978-7e2550fce8e6.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451754599-fa9c621a-7fa0-4085-8e4c-6efb3d8addb1.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451921271-c02c0259-3dd0-4481-8471-d748f885a846.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452289618-ddb38371-13b1-4e30-9929-4f9939471e9c.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452217908-9fcc0f7b-1906-42e2-9cc8-dc7e2a8b7e37.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452455537-883d860e-4ba0-415f-888a-a9d55a3c0ab2.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452495407-d5d73f97-7c55-4982-9ded-7d8f16058621.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452533506-21e2ab45-2075-4b5c-b2bd-d38fa0615272.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453090898-64a2e758-7ca1-4234-9f23-f21c875d161c.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453163460-de6d6411-27d9-43dc-8d16-acfb447cd60b.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453201130-58851ab9-366d-433f-835b-97defec8fe71.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877996911-1cc5c0dd-c167-41a8-a74d-e1fb2285c93f.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1766036518892-aa1cecb3-3616-4165-96c6-92e7a2e3c28c.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765947224815-e05db85c-8b9d-478c-ba66-831aefb41bc7.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942663338-44b7b1d8-0afb-4235-85c4-3cc72cac4472.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942962494-f7f785c9-1f02-49cf-a018-bc373b0658a2.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765944282189-8685f910-b8c4-4e3d-b36d-f66af2eec5ce.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765944405050-73f35dd9-779a-46e1-896c-3fd0ef70e8e7.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765946701440-3e233bd8-c321-4f53-9742-fa1473c49d0a.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765946688776-204f2b76-2654-426f-b68b-af65c5947839.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765878609538-192b9ff5-9595-4b55-b6c5-e06f1c997dfe.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763454503370-fbc7ee2d-9a2d-4cf1-90a7-b3f6b35bcea7.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763455613069-e7560884-9677-4663-9f29-7d62e8098a12.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763454503370-fbc7ee2d-9a2d-4cf1-90a7-b3f6b35bcea7.png">
-<meta property="og:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763455613069-e7560884-9677-4663-9f29-7d62e8098a12.png">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/dram_subsystem.drawio.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/ddr_ip.drawio.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765448747114-46cdccb9-bf2b-4bcb-9dab-27107f66d074.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765448857431-86d1fe0b-8ed0-4ff9-bd12-38911155ba43.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765503893078-2233d422-f899-4c7d-b4a8-3af6279263ae.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765504335258-a37ad846-5690-4916-a8d8-d02484046bdb.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765504604453-a26d8fbe-b329-474b-bff2-122e1bf46bea.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/channel.drawio.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765510677652-92c35043-96ed-450f-9f55-a6654f73aebe.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765510868943-39679b52-5c8a-4b5b-a848-061f3bf73de1.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867510032-cb4c2a80-5442-4ef4-9042-15a0b646c69c.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867754653-126fca0b-083f-4f4e-89ec-90fa6b3f8637.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867771219-3ff5411e-8c1a-4baf-95e2-986f1d11e911.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867813572-b4d49ea4-1286-4153-b107-8e85f430eb6b.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765867854484-8c061f7c-32d2-4841-84cf-61274a0fe8b4.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868007918-f68c24e5-37cb-4c14-aaf9-b451d154cad8.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868048738-bf3a48ff-ebfc-41a6-a42b-494df8465ba0.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868240378-82d3bbad-9a0e-4c27-815b-9fc9b75ddc1e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512603954-bb0fe149-d390-4664-a69a-a071cd3f3967.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512617798-5d45e4a1-166e-46d9-ae1a-16cd2cdb71e1.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512641139-8d7991da-ae34-42c9-a89d-6a0137e9cc62.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765512652431-fc473e7e-61fb-4ffd-912b-eb4e82bda8e9.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765514497108-3656f74a-f8fb-4e59-addb-03170c46f4c7.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765514543947-5c1a9b2e-70bb-4bb4-91d8-bb155b708001.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868462496-4ffbf9b3-d7c0-4604-aa66-f31630cedd33.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868510742-e9629035-c583-45bd-8fb3-e386e7bc33be.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868574170-a86173ba-ef75-44cf-9ed8-55ac426fdeab.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868602508-41fa1791-37db-4c7f-a449-8797f32636c0.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765868717992-6c6b61bc-fb05-49f8-a616-53528782f614.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765869912819-fe3e1631-0ad7-461a-8556-aa21212f7ff0.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765871644363-64c9e8f1-dad1-4dca-8b32-9deea62391fb.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765871655588-665ad244-6d37-4f44-b530-37740b36344e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765873396815-7413cd17-f10f-4553-8894-0f6870600340.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942096690-37abd0d0-2faf-44ac-8494-6a8aa4ba9877.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765873601163-90ff0a97-87cc-46e0-8658-146510975fd1.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942308209-c84f9468-a1cb-47f3-a62a-84d2def5d6a8.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942315800-325da894-2751-4e54-9a59-301c502b95ea.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942381161-acb95985-6ea5-41b9-addb-4a38b9412987.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942383499-cca79ad0-2419-4d66-803a-3b2dc030a982.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876502419-9569c6b3-f648-43e8-91cc-de5fafcdf13d.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876545892-e2b62ecf-13d1-452a-9676-9339b0878dbe.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876588394-5c9a3adc-d602-4cf0-a4a0-249ffa427ada.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876839243-6986de3d-f52c-45bd-a152-6429ddd56b80.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876883686-cb302ddf-55c5-4296-83ce-da9707c7262f.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765876907890-a421ab81-6f61-4d91-8a47-d3dd999e16a6.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877065677-7c569c8e-62ed-4ae3-b7dd-2300280358dd.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877095389-1c8e2eb6-694f-4769-aabf-5c4e124e76be.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877113143-410f42f7-2a45-40b3-8672-60b9afc5b187.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877126734-f88f4450-329a-4612-b115-19504c03402b.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877158387-4414a0bb-dff3-4662-8995-4e73a8e9f083.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877167260-8b45b294-b32b-47ed-92f9-236aeca75656.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877348413-61302dc9-2de0-49cf-82df-540dda2be4a8.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877363312-e8a06945-d196-4a8a-99ad-225725a6b1a6.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451339318-34a87985-97da-471f-a101-7ac9c6c400f2.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451542987-b15e406a-237e-48a4-bee5-c87b102cd5db.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451647273-735c615f-3d37-4e4e-b978-7e2550fce8e6.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451754599-fa9c621a-7fa0-4085-8e4c-6efb3d8addb1.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763451921271-c02c0259-3dd0-4481-8471-d748f885a846.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452289618-ddb38371-13b1-4e30-9929-4f9939471e9c.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452217908-9fcc0f7b-1906-42e2-9cc8-dc7e2a8b7e37.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452455537-883d860e-4ba0-415f-888a-a9d55a3c0ab2.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452495407-d5d73f97-7c55-4982-9ded-7d8f16058621.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763452533506-21e2ab45-2075-4b5c-b2bd-d38fa0615272.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453090898-64a2e758-7ca1-4234-9f23-f21c875d161c.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453163460-de6d6411-27d9-43dc-8d16-acfb447cd60b.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763453201130-58851ab9-366d-433f-835b-97defec8fe71.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765877996911-1cc5c0dd-c167-41a8-a74d-e1fb2285c93f.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1766036518892-aa1cecb3-3616-4165-96c6-92e7a2e3c28c.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765947224815-e05db85c-8b9d-478c-ba66-831aefb41bc7.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942663338-44b7b1d8-0afb-4235-85c4-3cc72cac4472.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765942962494-f7f785c9-1f02-49cf-a018-bc373b0658a2.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765944282189-8685f910-b8c4-4e3d-b36d-f66af2eec5ce.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765944405050-73f35dd9-779a-46e1-896c-3fd0ef70e8e7.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765946701440-3e233bd8-c321-4f53-9742-fa1473c49d0a.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765946688776-204f2b76-2654-426f-b68b-af65c5947839.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1765878609538-192b9ff5-9595-4b55-b6c5-e06f1c997dfe.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763454503370-fbc7ee2d-9a2d-4cf1-90a7-b3f6b35bcea7.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763455613069-e7560884-9677-4663-9f29-7d62e8098a12.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763454503370-fbc7ee2d-9a2d-4cf1-90a7-b3f6b35bcea7.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/1763455613069-e7560884-9677-4663-9f29-7d62e8098a12.png">
 <meta property="article:published_time" content="2025-12-17T16:00:00.000Z">
 <meta property="article:modified_time" content="2025-12-17T16:00:00.000Z">
 <meta property="article:author" content="Calon Zhang">
@@ -114,13 +114,13 @@
 <meta property="article:tag" content="DRAM">
 <meta property="article:tag" content="Hardware">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="http://example.com/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/dram_subsystem.drawio.png">
+<meta name="twitter:image" content="https://haoyz886.github.io/images/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/dram_subsystem.drawio.png">
 
 
-<link rel="canonical" href="http://example.com/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/">
+<link rel="canonical" href="https://haoyz886.github.io/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/">
 
 
-<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/","path":"2025/12/18/Hardware/arch/DRAM基础和调参/","title":"DRAM基础和调参"}</script>
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://haoyz886.github.io/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/","path":"2025/12/18/Hardware/arch/DRAM基础和调参/","title":"DRAM基础和调参"}</script>
 
 <script class="next-config" data-name="calendar" type="application/json">""</script>
 <title>DRAM基础和调参 | Calon's Blog</title>
@@ -164,7 +164,7 @@
     <div class="column">
       <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
   <div class="site-nav-toggle">
-    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+    <div class="toggle" aria-label="切换导航栏" role="button">
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
@@ -178,10 +178,11 @@
       <p class="site-title">Calon's Blog</p>
       <i class="logo-line"></i>
     </a>
+      <p class="site-subtitle" itemprop="description">Linux Kernel · PREEMPT_RT · ARM64/x86 底层排障</p>
   </div>
 
   <div class="site-nav-right">
-    <div class="toggle popup-trigger" aria-label="Search" role="button">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
         <i class="fa fa-search fa-fw fa-lg"></i>
     </div>
   </div>
@@ -190,9 +191,9 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
       <li class="menu-item menu-item-search">
-        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
         </a>
       </li>
   </ul>
@@ -208,7 +209,7 @@
         </span>
         <div class="search-input-container">
           <input autocomplete="off" autocapitalize="off" maxlength="80"
-                placeholder="Searching..." spellcheck="false"
+                placeholder="搜索..." spellcheck="false"
                 type="search" class="search-input">
         </div>
         <span class="popup-btn-close" role="button">
@@ -231,10 +232,10 @@
     <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
       <ul class="sidebar-nav">
         <li class="sidebar-nav-toc">
-          Table of Contents
+          文章目录
         </li>
         <li class="sidebar-nav-overview">
-          Overview
+          站点概览
         </li>
       </ul>
 
@@ -250,25 +251,25 @@
     <img class="site-author-image" itemprop="image" alt="Calon Zhang"
       src="/images/user.png">
   <p class="site-author-name" itemprop="name">Calon Zhang</p>
-  <div class="site-description" itemprop="description">Just for fun.</div>
+  <div class="site-description" itemprop="description">专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录</div>
 </div>
 <div class="site-state-wrap animated">
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
           <span class="site-state-item-count">90</span>
-          <span class="site-state-item-name">posts</span>
+          <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
           <a href="/categories/">
         <span class="site-state-item-count">6</span>
-        <span class="site-state-item-name">categories</span></a>
+        <span class="site-state-item-name">分类</span></a>
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
-        <span class="site-state-item-name">tags</span></a>
+        <span class="site-state-item-count">90</span>
+        <span class="site-state-item-name">标签</span></a>
       </div>
   </nav>
 </div>
@@ -289,7 +290,7 @@
     <div class="sidebar-inner sidebar-blogroll">
       <div class="links-of-blogroll animated">
         <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
-          Links
+          链接
         </div>
         <ul class="links-of-blogroll-list">
             <li class="links-of-blogroll-item">
@@ -316,8 +317,8 @@
   
   
 
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/">
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://haoyz886.github.io/2025/12/18/Hardware/arch/DRAM%E5%9F%BA%E7%A1%80%E5%92%8C%E8%B0%83%E5%8F%82/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -326,7 +327,7 @@
 
     <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
       <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
+      <meta itemprop="description" content="专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录">
     </span>
 
     <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
@@ -344,15 +345,15 @@
       <span class="post-meta-item-icon">
         <i class="far fa-calendar"></i>
       </span>
-      <span class="post-meta-item-text">Posted on</span>
+      <span class="post-meta-item-text">发表于</span>
 
-      <time title="Created: 2025-12-18 00:00:00" itemprop="dateCreated datePublished" datetime="2025-12-18T00:00:00+08:00">2025-12-18</time>
+      <time title="创建时间：2025-12-18 00:00:00" itemprop="dateCreated datePublished" datetime="2025-12-18T00:00:00+08:00">2025-12-18</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
-      <span class="post-meta-item-text">In</span>
+      <span class="post-meta-item-text">分类于</span>
         <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
           <a href="/categories/Hardware/" itemprop="url" rel="index"><span itemprop="name">Hardware</span></a>
         </span>
@@ -360,19 +361,19 @@
 
   
     <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
+    <span class="post-meta-item" title="本文字数">
       <span class="post-meta-item-icon">
         <i class="far fa-file-word"></i>
       </span>
-      <span class="post-meta-item-text">Word count in article: </span>
+      <span class="post-meta-item-text">本文字数：</span>
       <span>9.1k</span>
     </span>
-    <span class="post-meta-item" title="Reading time">
+    <span class="post-meta-item" title="阅读时长">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>33 mins.</span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>33 分钟</span>
     </span>
 </div>
 
@@ -818,13 +819,13 @@
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/Hardware/arch/DRAM基础和调参/1763451921271-c02c0259-3dd0-4481-8471-d748f885a846.png"></div>
 
-<p>出现以下界面，这个是内存序列模板，需要在全志一号通找到最新的模板：</p>
+<p>出现以下界面，这个是内存序列模板，需要在芯片原厂官方技术支持平台找到最新的模板：</p>
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/Hardware/arch/DRAM基础和调参/1763452289618-ddb38371-13b1-4e30-9929-4f9939471e9c.png"></div>
 
-<p>在全志一号通，根据以下指引操作，根据DDR类型查找内存模板：</p>
+<p>在芯片原厂官方技术支持平台，根据以下指引操作，根据DDR类型查找内存模板：</p>
 <blockquote>
-<p>这些模板是全志自己验证过的，验证方法为用3片进行眼图测试，取参数的平均值作为新模板。把新模板放到3K台测试。如果途中出现问题，则重新调参，另外用100台做验证。</p>
+<p>这些模板是原厂验证过的，通常通过对多片样本进行眼图测试取参数均值作为基线模板，再经小批量及量产规模稳定性测试验证；如出现异常，则重新调参并复测验证。</p>
 </blockquote>
 <!-- 这是一张图片，ocr 内容为： -->
 <div align="center"><img src="/images/Hardware/arch/DRAM基础和调参/1763452217908-9fcc0f7b-1906-42e2-9cc8-dc7e2a8b7e37.png"></div>
@@ -1009,18 +1010,18 @@
 
     <footer class="post-footer">
           <div class="reward-container">
-  <div>Buy me a coffee</div>
+  <div>请我一杯咖啡吧！</div>
   <button>
-    Donate
+    赞赏
   </button>
   <div class="post-reward">
       <div>
-        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
-        <span>WeChat Pay</span>
+        <img src="/images/wechatpay.png" alt="Calon Zhang 微信">
+        <span>微信</span>
       </div>
       <div>
-        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
-        <span>Alipay</span>
+        <img src="/images/alipay.jpg" alt="Calon Zhang 支付宝">
+        <span>支付宝</span>
       </div>
 
   </div>
@@ -1074,16 +1075,16 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="站点总字数">534k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="站点阅读时长">32:23</span>
   </span>
 </div>
-  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
   </div>
 
     </div>
@@ -1096,7 +1097,7 @@
     <span class="toggle-line"></span>
   </div>
   <div class="sidebar-dimmer"></div>
-  <div class="back-to-top" role="button" aria-label="Back to top">
+  <div class="back-to-top" role="button" aria-label="返回顶部">
     <i class="fa fa-arrow-up fa-lg"></i>
     <span>0%</span>
   </div>

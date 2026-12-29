@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width">
@@ -18,39 +18,39 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
 
-<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+<script class="next-config" data-name="main" type="application/json">{"hostname":"haoyz886.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
 
     <meta name="description" content="前言本文注重讲解 AD7616 的：  配置方式为：软件模式 传输方式为：并行模式 读采样值的方式为：并行模式 + Sequencer + Burst 模式">
 <meta property="og:type" content="blog">
 <meta property="og:title" content="AD7616学习笔记">
-<meta property="og:url" content="http://example.com/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/index.html">
+<meta property="og:url" content="https://haoyz886.github.io/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/index.html">
 <meta property="og:site_name" content="Calon&#39;s Blog">
 <meta property="og:description" content="前言本文注重讲解 AD7616 的：  配置方式为：软件模式 传输方式为：并行模式 读采样值的方式为：并行模式 + Sequencer + Burst 模式">
-<meta property="og:locale" content="en_US">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750751773672-13952d96-ade9-4f9e-8920-93b98c92d4bb.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757289815-cecedd8f-6bc0-434a-93c0-aac0f41bbaa1.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757585165-7d4a00c0-8bbb-41a4-8172-52b349ed45ed.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757641728-4dad0d2a-2e8a-4c4b-9161-7bbcf7f7f2a2.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757667842-c9330893-017e-4f2f-a730-2cd367d4248b.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750758089947-21d67c5e-8bee-4d9d-9110-767fc1726713.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750759083077-f59fafb3-1dc7-41f3-ac16-9281ca3f560e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750764050511-2dc9d276-c20d-4b6d-bd5b-e4da62de4446.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765382764-a931e450-cccb-48a6-8f6f-7bc7257d2f1e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765412643-69e0bd75-0363-4b20-84e4-3be0d02cca97.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765714330-30a20ecc-2800-49fd-955b-6db1ae96ad89.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765555066-840e41d0-da90-4c63-bf87-c8bad04b78fe.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765877010-c0534bd0-c877-48cd-85aa-9c97cb21b62b.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765579421-2256d0e9-6137-46b0-a1fe-e379c33ad5fd.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750766409634-af9f00a6-ee10-42f0-b458-bf242f22d015.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750813496791-8a50d8fc-dae0-4878-8f58-a8b2aabdc569.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750814888604-44fc70d8-ba48-4d20-8663-dd1d710b8d5e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750816039669-9a0e002a-29a9-4da0-af90-330f01e6c7bd.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750816277971-45a336be-2039-4641-a48b-ad890c7f0c1e.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750817015666-cbe52f37-3206-4dd5-af2c-551b16c12aff.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750817027716-22bdb6b2-3eca-42da-8bd5-0def1c6769af.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750818566297-36ff2cf9-0c4a-4cad-99b3-21589623d13a.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750818943223-99b79517-627a-467c-a68b-f1b91cb67a50.png">
-<meta property="og:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750819721449-b82bac58-7a1d-4664-be7b-2a5ff00bb54b.png">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750751773672-13952d96-ade9-4f9e-8920-93b98c92d4bb.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757289815-cecedd8f-6bc0-434a-93c0-aac0f41bbaa1.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757585165-7d4a00c0-8bbb-41a4-8172-52b349ed45ed.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757641728-4dad0d2a-2e8a-4c4b-9161-7bbcf7f7f2a2.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750757667842-c9330893-017e-4f2f-a730-2cd367d4248b.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750758089947-21d67c5e-8bee-4d9d-9110-767fc1726713.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750759083077-f59fafb3-1dc7-41f3-ac16-9281ca3f560e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750764050511-2dc9d276-c20d-4b6d-bd5b-e4da62de4446.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765382764-a931e450-cccb-48a6-8f6f-7bc7257d2f1e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765412643-69e0bd75-0363-4b20-84e4-3be0d02cca97.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765714330-30a20ecc-2800-49fd-955b-6db1ae96ad89.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765555066-840e41d0-da90-4c63-bf87-c8bad04b78fe.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765877010-c0534bd0-c877-48cd-85aa-9c97cb21b62b.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750765579421-2256d0e9-6137-46b0-a1fe-e379c33ad5fd.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750766409634-af9f00a6-ee10-42f0-b458-bf242f22d015.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750813496791-8a50d8fc-dae0-4878-8f58-a8b2aabdc569.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750814888604-44fc70d8-ba48-4d20-8663-dd1d710b8d5e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750816039669-9a0e002a-29a9-4da0-af90-330f01e6c7bd.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750816277971-45a336be-2039-4641-a48b-ad890c7f0c1e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750817015666-cbe52f37-3206-4dd5-af2c-551b16c12aff.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750817027716-22bdb6b2-3eca-42da-8bd5-0def1c6769af.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750818566297-36ff2cf9-0c4a-4cad-99b3-21589623d13a.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750818943223-99b79517-627a-467c-a68b-f1b91cb67a50.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750819721449-b82bac58-7a1d-4664-be7b-2a5ff00bb54b.png">
 <meta property="article:published_time" content="2025-06-24T16:00:00.000Z">
 <meta property="article:modified_time" content="2025-06-24T16:00:00.000Z">
 <meta property="article:author" content="Calon Zhang">
@@ -58,13 +58,13 @@
 <meta property="article:tag" content="Device">
 <meta property="article:tag" content="Hardware">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="http://example.com/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750751773672-13952d96-ade9-4f9e-8920-93b98c92d4bb.png">
+<meta name="twitter:image" content="https://haoyz886.github.io/images/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/1750751773672-13952d96-ade9-4f9e-8920-93b98c92d4bb.png">
 
 
-<link rel="canonical" href="http://example.com/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/">
+<link rel="canonical" href="https://haoyz886.github.io/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/">
 
 
-<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/","path":"2025/06/25/Hardware/device/AD7616学习笔记/","title":"AD7616学习笔记"}</script>
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://haoyz886.github.io/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/","path":"2025/06/25/Hardware/device/AD7616学习笔记/","title":"AD7616学习笔记"}</script>
 
 <script class="next-config" data-name="calendar" type="application/json">""</script>
 <title>AD7616学习笔记 | Calon's Blog</title>
@@ -108,7 +108,7 @@
     <div class="column">
       <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
   <div class="site-nav-toggle">
-    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+    <div class="toggle" aria-label="切换导航栏" role="button">
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
@@ -122,10 +122,11 @@
       <p class="site-title">Calon's Blog</p>
       <i class="logo-line"></i>
     </a>
+      <p class="site-subtitle" itemprop="description">Linux Kernel · PREEMPT_RT · ARM64/x86 底层排障</p>
   </div>
 
   <div class="site-nav-right">
-    <div class="toggle popup-trigger" aria-label="Search" role="button">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
         <i class="fa fa-search fa-fw fa-lg"></i>
     </div>
   </div>
@@ -134,9 +135,9 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
       <li class="menu-item menu-item-search">
-        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
         </a>
       </li>
   </ul>
@@ -152,7 +153,7 @@
         </span>
         <div class="search-input-container">
           <input autocomplete="off" autocapitalize="off" maxlength="80"
-                placeholder="Searching..." spellcheck="false"
+                placeholder="搜索..." spellcheck="false"
                 type="search" class="search-input">
         </div>
         <span class="popup-btn-close" role="button">
@@ -175,10 +176,10 @@
     <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
       <ul class="sidebar-nav">
         <li class="sidebar-nav-toc">
-          Table of Contents
+          文章目录
         </li>
         <li class="sidebar-nav-overview">
-          Overview
+          站点概览
         </li>
       </ul>
 
@@ -194,25 +195,25 @@
     <img class="site-author-image" itemprop="image" alt="Calon Zhang"
       src="/images/user.png">
   <p class="site-author-name" itemprop="name">Calon Zhang</p>
-  <div class="site-description" itemprop="description">Just for fun.</div>
+  <div class="site-description" itemprop="description">专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录</div>
 </div>
 <div class="site-state-wrap animated">
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
           <span class="site-state-item-count">90</span>
-          <span class="site-state-item-name">posts</span>
+          <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
           <a href="/categories/">
         <span class="site-state-item-count">6</span>
-        <span class="site-state-item-name">categories</span></a>
+        <span class="site-state-item-name">分类</span></a>
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
-        <span class="site-state-item-name">tags</span></a>
+        <span class="site-state-item-count">90</span>
+        <span class="site-state-item-name">标签</span></a>
       </div>
   </nav>
 </div>
@@ -233,7 +234,7 @@
     <div class="sidebar-inner sidebar-blogroll">
       <div class="links-of-blogroll animated">
         <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
-          Links
+          链接
         </div>
         <ul class="links-of-blogroll-list">
             <li class="links-of-blogroll-item">
@@ -260,8 +261,8 @@
   
   
 
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/">
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://haoyz886.github.io/2025/06/25/Hardware/device/AD7616%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -270,7 +271,7 @@
 
     <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
       <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
+      <meta itemprop="description" content="专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录">
     </span>
 
     <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
@@ -288,15 +289,15 @@
       <span class="post-meta-item-icon">
         <i class="far fa-calendar"></i>
       </span>
-      <span class="post-meta-item-text">Posted on</span>
+      <span class="post-meta-item-text">发表于</span>
 
-      <time title="Created: 2025-06-25 00:00:00" itemprop="dateCreated datePublished" datetime="2025-06-25T00:00:00+08:00">2025-06-25</time>
+      <time title="创建时间：2025-06-25 00:00:00" itemprop="dateCreated datePublished" datetime="2025-06-25T00:00:00+08:00">2025-06-25</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
-      <span class="post-meta-item-text">In</span>
+      <span class="post-meta-item-text">分类于</span>
         <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
           <a href="/categories/Hardware/" itemprop="url" rel="index"><span itemprop="name">Hardware</span></a>
         </span>
@@ -304,19 +305,19 @@
 
   
     <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
+    <span class="post-meta-item" title="本文字数">
       <span class="post-meta-item-icon">
         <i class="far fa-file-word"></i>
       </span>
-      <span class="post-meta-item-text">Word count in article: </span>
+      <span class="post-meta-item-text">本文字数：</span>
       <span>3.5k</span>
     </span>
-    <span class="post-meta-item" title="Reading time">
+    <span class="post-meta-item" title="阅读时长">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>13 mins.</span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>13 分钟</span>
     </span>
 </div>
 
@@ -633,26 +634,26 @@
 
     <footer class="post-footer">
           <div class="reward-container">
-  <div>Buy me a coffee</div>
+  <div>请我一杯咖啡吧！</div>
   <button>
-    Donate
+    赞赏
   </button>
   <div class="post-reward">
       <div>
-        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
-        <span>WeChat Pay</span>
+        <img src="/images/wechatpay.png" alt="Calon Zhang 微信">
+        <span>微信</span>
       </div>
       <div>
-        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
-        <span>Alipay</span>
+        <img src="/images/alipay.jpg" alt="Calon Zhang 支付宝">
+        <span>支付宝</span>
       </div>
 
   </div>
 </div>
 
           <div class="post-tags">
-              <a href="/tags/Device/" rel="tag"># Device</a>
               <a href="/tags/Hardware/" rel="tag"># Hardware</a>
+              <a href="/tags/Device/" rel="tag"># Device</a>
               <a href="/tags/AD7616/" rel="tag"># AD7616</a>
           </div>
 
@@ -698,16 +699,16 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="站点总字数">534k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="站点阅读时长">32:23</span>
   </span>
 </div>
-  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
   </div>
 
     </div>
@@ -720,7 +721,7 @@
     <span class="toggle-line"></span>
   </div>
   <div class="sidebar-dimmer"></div>
-  <div class="back-to-top" role="button" aria-label="Back to top">
+  <div class="back-to-top" role="button" aria-label="返回顶部">
     <i class="fa fa-arrow-up fa-lg"></i>
     <span>0%</span>
   </div>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width">
@@ -18,39 +18,39 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
 
-<script class="next-config" data-name="main" type="application/json">{"hostname":"example.com","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+<script class="next-config" data-name="main" type="application/json">{"hostname":"haoyz886.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
 
     <meta name="description" content="OverlayFS 是什么OverlayFS 是一种联合挂载（Union Mount）文件系统，它的出现，就像是给文件系统世界带来了一种神奇的 “叠罗汉” 玩法。它并不直接管理磁盘块，而是巧妙地依赖于宿主机上已有的文件系统，比如常见的 ext4 或 xfs 。它的核心操作，就是把不同目录里的文件和目录，虚拟地合并到同一个目录下，给用户呈现出一个统一的文件系统视图，就好像这些文件原本就都在一个地方一">
 <meta property="og:type" content="blog">
 <meta property="og:title" content="T536 - 根文件系统OverlayFS">
-<meta property="og:url" content="http://example.com/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/index.html">
+<meta property="og:url" content="https://haoyz886.github.io/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/index.html">
 <meta property="og:site_name" content="Calon&#39;s Blog">
 <meta property="og:description" content="OverlayFS 是什么OverlayFS 是一种联合挂载（Union Mount）文件系统，它的出现，就像是给文件系统世界带来了一种神奇的 “叠罗汉” 玩法。它并不直接管理磁盘块，而是巧妙地依赖于宿主机上已有的文件系统，比如常见的 ext4 或 xfs 。它的核心操作，就是把不同目录里的文件和目录，虚拟地合并到同一个目录下，给用户呈现出一个统一的文件系统视图，就好像这些文件原本就都在一个地方一">
-<meta property="og:locale" content="en_US">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791771524000-0e89855f-fad6-4966-8b02-0c366519eea4.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791949627260-e55f2394-a859-420c-b725-78da7deb0b7d.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791949743787-63a3ca77-4547-4655-90a4-e8009c3f395a.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946189932-327457ab-a8c9-4f04-93f8-98df7632f86e.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946454903-7f98861f-c779-439e-8741-743e03c10c02.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946600804-66f83161-29eb-411a-907f-c22045544caa.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946910999-616d4621-6916-4656-9f35-49d7d06a784e.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946945845-64769f68-62bb-49ae-b9d3-4cee6a6c0840.png">
-<meta property="og:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791947013258-663614b5-0349-454d-a0b9-fcef6347b41b.png">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791771524000-0e89855f-fad6-4966-8b02-0c366519eea4.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791949627260-e55f2394-a859-420c-b725-78da7deb0b7d.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791949743787-63a3ca77-4547-4655-90a4-e8009c3f395a.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946189932-327457ab-a8c9-4f04-93f8-98df7632f86e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946454903-7f98861f-c779-439e-8741-743e03c10c02.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946600804-66f83161-29eb-411a-907f-c22045544caa.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946910999-616d4621-6916-4656-9f35-49d7d06a784e.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791946945845-64769f68-62bb-49ae-b9d3-4cee6a6c0840.png">
+<meta property="og:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791947013258-663614b5-0349-454d-a0b9-fcef6347b41b.png">
 <meta property="article:published_time" content="2026-10-16T16:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-14T13:10:25.636Z">
+<meta property="article:modified_time" content="2026-12-15T10:32:13.971Z">
 <meta property="article:author" content="Calon Zhang">
 <meta property="article:tag" content="Allwinner">
 <meta property="article:tag" content="Linux">
 <meta property="article:tag" content="OverlayFS">
 <meta property="article:tag" content="T536">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="http://example.com/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791771524000-0e89855f-fad6-4966-8b02-0c366519eea4.png">
+<meta name="twitter:image" content="https://haoyz886.github.io/images/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/1791771524000-0e89855f-fad6-4966-8b02-0c366519eea4.png">
 
 
-<link rel="canonical" href="http://example.com/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/">
+<link rel="canonical" href="https://haoyz886.github.io/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/">
 
 
-<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"http://example.com/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/","path":"2026/10/17/原理及实现/Kernel/T536 根文件系统OverlayFS/","title":"T536 - 根文件系统OverlayFS"}</script>
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://haoyz886.github.io/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/","path":"2026/10/17/原理及实现/Kernel/T536 根文件系统OverlayFS/","title":"T536 - 根文件系统OverlayFS"}</script>
 
 <script class="next-config" data-name="calendar" type="application/json">""</script>
 <title>T536 - 根文件系统OverlayFS | Calon's Blog</title>
@@ -94,7 +94,7 @@
     <div class="column">
       <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
   <div class="site-nav-toggle">
-    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+    <div class="toggle" aria-label="切换导航栏" role="button">
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
         <span class="toggle-line"></span>
@@ -108,10 +108,11 @@
       <p class="site-title">Calon's Blog</p>
       <i class="logo-line"></i>
     </a>
+      <p class="site-subtitle" itemprop="description">Linux Kernel · PREEMPT_RT · ARM64/x86 底层排障</p>
   </div>
 
   <div class="site-nav-right">
-    <div class="toggle popup-trigger" aria-label="Search" role="button">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
         <i class="fa fa-search fa-fw fa-lg"></i>
     </div>
   </div>
@@ -120,9 +121,9 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>About</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>Tags</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
       <li class="menu-item menu-item-search">
-        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
         </a>
       </li>
   </ul>
@@ -138,7 +139,7 @@
         </span>
         <div class="search-input-container">
           <input autocomplete="off" autocapitalize="off" maxlength="80"
-                placeholder="Searching..." spellcheck="false"
+                placeholder="搜索..." spellcheck="false"
                 type="search" class="search-input">
         </div>
         <span class="popup-btn-close" role="button">
@@ -161,10 +162,10 @@
     <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
       <ul class="sidebar-nav">
         <li class="sidebar-nav-toc">
-          Table of Contents
+          文章目录
         </li>
         <li class="sidebar-nav-overview">
-          Overview
+          站点概览
         </li>
       </ul>
 
@@ -180,25 +181,25 @@
     <img class="site-author-image" itemprop="image" alt="Calon Zhang"
       src="/images/user.png">
   <p class="site-author-name" itemprop="name">Calon Zhang</p>
-  <div class="site-description" itemprop="description">Just for fun.</div>
+  <div class="site-description" itemprop="description">专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录</div>
 </div>
 <div class="site-state-wrap animated">
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
           <span class="site-state-item-count">90</span>
-          <span class="site-state-item-name">posts</span>
+          <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
           <a href="/categories/">
         <span class="site-state-item-count">6</span>
-        <span class="site-state-item-name">categories</span></a>
+        <span class="site-state-item-name">分类</span></a>
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">89</span>
-        <span class="site-state-item-name">tags</span></a>
+        <span class="site-state-item-count">90</span>
+        <span class="site-state-item-name">标签</span></a>
       </div>
   </nav>
 </div>
@@ -219,7 +220,7 @@
     <div class="sidebar-inner sidebar-blogroll">
       <div class="links-of-blogroll animated">
         <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
-          Links
+          链接
         </div>
         <ul class="links-of-blogroll-list">
             <li class="links-of-blogroll-item">
@@ -246,8 +247,8 @@
   
   
 
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/">
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://haoyz886.github.io/2026/10/17/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/Kernel/T536%20%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9FOverlayFS/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
       <meta itemprop="image" content="/images/user.png">
@@ -256,7 +257,7 @@
 
     <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
       <meta itemprop="name" content="Calon's Blog">
-      <meta itemprop="description" content="Just for fun.">
+      <meta itemprop="description" content="专注 Linux 内核调度、RCU、PREEMPT_RT 实时系统、异构 AMP（remoteproc/rpmsg）与嵌入式软硬协同排障实录">
     </span>
 
     <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
@@ -274,22 +275,22 @@
       <span class="post-meta-item-icon">
         <i class="far fa-calendar"></i>
       </span>
-      <span class="post-meta-item-text">Posted on</span>
+      <span class="post-meta-item-text">发表于</span>
 
-      <time title="Created: 2026-10-17 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-17T00:00:00+08:00">2026-10-17</time>
+      <time title="创建时间：2026-10-17 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-17T00:00:00+08:00">2026-10-17</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-calendar-check"></i>
       </span>
-      <span class="post-meta-item-text">Edited on</span>
-      <time title="Modified: 2026-12-14 21:10:25" itemprop="dateModified" datetime="2026-12-14T21:10:25+08:00">2026-12-14</time>
+      <span class="post-meta-item-text">更新于</span>
+      <time title="修改时间：2026-12-15 18:32:13" itemprop="dateModified" datetime="2026-12-15T18:32:13+08:00">2026-12-15</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
         <i class="far fa-folder"></i>
       </span>
-      <span class="post-meta-item-text">In</span>
+      <span class="post-meta-item-text">分类于</span>
         <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
           <a href="/categories/%E5%8E%9F%E7%90%86%E5%8F%8A%E5%AE%9E%E7%8E%B0/" itemprop="url" rel="index"><span itemprop="name">原理及实现</span></a>
         </span>
@@ -297,19 +298,19 @@
 
   
     <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="Word count in article">
+    <span class="post-meta-item" title="本文字数">
       <span class="post-meta-item-icon">
         <i class="far fa-file-word"></i>
       </span>
-      <span class="post-meta-item-text">Word count in article: </span>
+      <span class="post-meta-item-text">本文字数：</span>
       <span>5.6k</span>
     </span>
-    <span class="post-meta-item" title="Reading time">
+    <span class="post-meta-item" title="阅读时长">
       <span class="post-meta-item-icon">
         <i class="far fa-clock"></i>
       </span>
-      <span class="post-meta-item-text">Reading time &asymp;</span>
-      <span>20 mins.</span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>20 分钟</span>
     </span>
 </div>
 
@@ -366,10 +367,10 @@
 <div align="center"><img src="/images/原理及实现/Kernel/T536 根文件系统OverlayFS/1791949743787-63a3ca77-4547-4655-90a4-e8009c3f395a.png"></div>
 
 <p>这是因为 &#x2F;etc&#x2F;inittab 由 &#x2F;init 执行，但 preinit 已经执行了对应的挂载操作，所以无需再重新挂载。</p>
-<h2 id="分区表配置"><a href="#分区表配置" class="headerlink" title="分区表配置"></a>分区表配置</h2><p>在分区表文件中，如在 <code>device/config/chips/t536/configs/TQ536_CoreB/buildroot/sys_partition.fex</code> ，把根文件系统的镜像文件改为  Squash FS 格式的镜像文件，并新增一个空分区，一键烧录后会初始化为 ext4 文件系统，来作为 Overlay FS 的 Upper 层和 Work 层。</p>
+<h2 id="分区表配置"><a href="#分区表配置" class="headerlink" title="分区表配置"></a>分区表配置</h2><p>在分区表文件中，如在 <code>device/config/chips/t536/configs/&lt;board&gt;/buildroot/sys_partition.fex</code> ，把根文件系统的镜像文件改为  Squash FS 格式的镜像文件，并新增一个空分区，一键烧录后会初始化为 ext4 文件系统，来作为 Overlay FS 的 Upper 层和 Work 层。</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">[partition]</span><br><span class="line">    name         = rootfs</span><br><span class="line">    size         = 3145728</span><br><span class="line">    downloadfile = &quot;rootfs-squash.fex&quot;</span><br><span class="line">    user_type    = 0x8000</span><br><span class="line"></span><br><span class="line">[partition]</span><br><span class="line">    name         = rootfs_data</span><br><span class="line">    size         = 1048576	;512MB</span><br><span class="line">    user_type    = 0x8000</span><br></pre></td></tr></table></figure>
 
-<h2 id="更改内核参数init"><a href="#更改内核参数init" class="headerlink" title="更改内核参数init="></a>更改内核参数<code>init=</code></h2><p>在 <code>device/config/chips/t536/configs/TQ536_CoreB/buildroot/env.cfg</code> ，把内核参数 <code>init=</code>改为：</p>
+<h2 id="更改内核参数init"><a href="#更改内核参数init" class="headerlink" title="更改内核参数init="></a>更改内核参数<code>init=</code></h2><p>在 <code>device/config/chips/t536/configs/&lt;board&gt;/buildroot/env.cfg</code> ，把内核参数 <code>init=</code>改为：</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">init=/sbin/preinit</span><br></pre></td></tr></table></figure>
 
 <h2 id="新增文件preinit"><a href="#新增文件preinit" class="headerlink" title="新增文件preinit"></a>新增文件preinit</h2><p>由 preinit 负责引导根文件系统启动，当 OverlayFS 挂载完成后，执行 &#x2F;init ：</p>
@@ -442,18 +443,18 @@
 
     <footer class="post-footer">
           <div class="reward-container">
-  <div>Buy me a coffee</div>
+  <div>请我一杯咖啡吧！</div>
   <button>
-    Donate
+    赞赏
   </button>
   <div class="post-reward">
       <div>
-        <img src="/images/wechatpay.png" alt="Calon Zhang WeChat Pay">
-        <span>WeChat Pay</span>
+        <img src="/images/wechatpay.png" alt="Calon Zhang 微信">
+        <span>微信</span>
       </div>
       <div>
-        <img src="/images/alipay.jpg" alt="Calon Zhang Alipay">
-        <span>Alipay</span>
+        <img src="/images/alipay.jpg" alt="Calon Zhang 支付宝">
+        <span>支付宝</span>
       </div>
 
   </div>
@@ -508,16 +509,16 @@
     <span class="post-meta-item-icon">
       <i class="fa fa-chart-line"></i>
     </span>
-    <span title="Word count total">502k</span>
+    <span title="站点总字数">534k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
-    <span title="Reading time total">30:26</span>
+    <span title="站点阅读时长">32:23</span>
   </span>
 </div>
-  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
   </div>
 
     </div>
@@ -530,7 +531,7 @@
     <span class="toggle-line"></span>
   </div>
   <div class="sidebar-dimmer"></div>
-  <div class="back-to-top" role="button" aria-label="Back to top">
+  <div class="back-to-top" role="button" aria-label="返回顶部">
     <i class="fa fa-arrow-up fa-lg"></i>
     <span>0%</span>
   </div>
